@@ -38,7 +38,9 @@ h2{font-size:26px;line-height:1.1;font-weight:800}
 h3{font-size:18px;line-height:1.2;font-weight:700}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
 a{color:inherit}
-:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}#toast :focus-visible{outline-color:#fff}.demo :focus-visible{outline-color:var(--navy)}
+html{scroll-padding:12px 0 130px}
+@media(forced-colors:active){[aria-pressed=true],[aria-current],.sem input:checked+i{forced-color-adjust:none;background:Highlight!important;color:HighlightText!important}.sem i{border-color:ButtonText}}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .soft{color:var(--soft)}
 .small{font-size:15px}
@@ -180,7 +182,7 @@ a{color:inherit}
 .lane button:focus-visible{outline-color:#fff}
 .lane b{grid-row:1/3;font-size:38px;font-weight:850;line-height:1}
 .lane .n{font-weight:650;line-height:1.15}.lane small{display:block;font-size:15px;font-weight:500;padding-top:3px}.lane .c{font-size:16px;font-weight:600;white-space:nowrap}
-.lane.full{background:linear-gradient(#0003,#0003) 0/100vw}
+.lane.full{background:linear-gradient(#0004,#0004) 0/100vw}
 .lane.full button{grid-template-columns:34px 1fr 96px auto 14px;padding:4px 0}.lane.full button::after{grid-column:5}
 .lane.full b{grid-row:1;font-size:28px}.lane.full .road{grid-column:3;grid-row:1}.lane.full .c{grid-column:4;grid-row:1;color:var(--sun);font-weight:750}
 .info{padding:2px 24px 14px 44px;font-size:16px;display:grid;gap:4px;max-width:44em}.nb{white-space:nowrap}
@@ -281,7 +283,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <div class="btnrow"><button class="line" id="copy">Copy this for my counselor</button><span id="copied" role="status"></span></div>
         <textarea id="sum" hidden readonly rows="12" aria-label="Your summary"></textarea></section>
       <section><h2 id="yhead">Your classes</h2><div id="years" class="marks"></div>
-        <div class="btnrow" id="yrow"><label class="vh" for="other">Year to add classes to</label><select class="pick" id="other"></select><button class="plain" id="regrade">Change my grade level</button><button class="plain" id="wipe">Start over</button></div></section>
+        <div class="btnrow" id="yrow"><span id="other"></span><button class="plain" id="regrade">Change my grade level</button><button class="plain" id="wipe">Start over</button></div></section>
     </div>
     <div class="more">
       <details><summary>All 13 diploma subjects</summary><ul class="subj" id="grad"></ul></details>
@@ -292,9 +294,11 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
       <details><summary>What this can't do</summary><ul class="dots">
         <li>Class names come from the 2027-28 planning sheets and UC's lists for 2024-25 and 2026-27. Diploma rules come from the 2023-24 district catalog, the newest one that could be opened, so new classes may count differently.</li>
         <li>Marks: Dublin High only gives letter grades. A W/F counts as an F, so pick F. A P or NC from another school can't be entered here, so leave it empty and ask your counselor.</li>
+        <li>Math from before fall 2026 follows UC's older rules: statistics can cover Algebra 2, and a higher class can cover a D or F in Geometry. For newer classes it can't.</li>
+        <li>A first language class at a college usually counts as two years for UC, but not always. Look it up on assist.org.</li>
         <li>Integrated Math: UC counts Integrated Math 1, 2 and 3 as three years of math and takes Integrated Math 2 in place of Geometry. If you took both versions of the same year, it counts once here.</li>
         <li>Classes with another name: you say what kind of class it is, and this page can't check that. The class has to be on that school's own A-G list to count for UC and CSU.</li>
-        <li>Repeats: both grades stay in the GPA and weighted GPA here, because the catalog doesn't say what Dublin High does. The UC/CSU GPA follows UC's rule.</li>
+        <li>Repeats: both grades stay in the GPA and weighted GPA here, because the catalog doesn't say what Dublin High does. The UC/CSU GPA follows UC's rule when the class has the same name.</li>
         <li>Outside classes: Dublin High wants a counselor's yes before you sign up, and an official transcript after. It counts at most 40 outside credits, 20 in one subject, and says it mostly approves classes it doesn't offer, or retakes. This page can't tell whether yours will be approved.</li>
         <li>Outside classes for UC and CSU: the school or website has to have the class on its own A-G list. UC gives a college class one grade, and one honors point if the class transfers to UC. Algebra, geometry and trigonometry at a college usually don't, so they get no point here. This page adds the point only for college and AP classes.</li>
         <li>Not published, so ask your counselor: how many credits a college class is worth, and whether an AP class from another school gets the weighted point. Here it doesn't.</li>

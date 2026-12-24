@@ -147,6 +147,7 @@ function stadium(canvas, card) { // card: the box next to the runner on a wide s
     skip() { if (mode !== 'result') return; dist = goal; speed = 0; credits = end; sky = skyTo = 2 * end / 230; wake(); },
     replay() { heal(); dist = credits = sky = skyTo = 0; won = false; wake(); },
     get runner() { return { x: X() / W, y, ok: Number.isFinite(y + vy + squash + speed + dist) }; },
+    forget() { if (mode === 'result') mode = ''; }, // the next result starts from the line again
     get running() { return mode === 'result' && dist < goal && !still(); },
     result(now, planned, blocks) { const first = mode !== 'result'; mode = 'result'; end = Math.min(230, now); plan = Math.min(230, planned); goal = LENGTH * end / 230; stuck = blocks.length > 0 && end < 230; if (first) { dist = 0; sky = 0; credits = 0; heal(); } if (goal < dist) dist = goal; won = won && end >= 230;
       hurdles = stuck ? [{ x: goal + 100, text: `${blocks[0].course}: ${blocks[0].grade}${blocks.length > 1 ? `, and ${blocks.length - 1} more` : ''}` }] : []; signs = []; canvas.setAttribute('aria-label', `A runner on a stadium track: ${now} of 230 credits done${planned > now ? `, ${planned} counting classes being taken or planned` : ''}.${stuck ? ' In the way: ' + blocks.map(b => `${b.course}, ${b.grade}`).join('; ') + '.' : ''}`); wake(); } };
@@ -159,7 +160,7 @@ const intro = at(stage, hero), track = at(document.getElementById('result'), doc
 const A = stadium(intro, document.querySelector('.pitch')), B = stadium(track);
 if (B.flat) track.remove(); else document.getElementById('lap').style.display = 'none'; // no canvas: the drawn lap stays
 new MutationObserver(() => { (document.getElementById('welcome').hidden ? B : A).wake(); watch(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-window.LOOK = { front: A, back: B, art: { runner, hurdle }, view: step => { if (step === 'welcome') A.welcome(); }, result: (now, plan, blocks) => { B.result(now, plan, blocks); watch(); }, stadium };
+window.LOOK = { front: A, back: B, art: { runner, hurdle }, view: step => { clearInterval(watch.t); if (step === 'welcome') A.welcome(); }, result: (now, plan, blocks) => { B.result(now, plan, blocks); watch(); }, stadium };
 // The run plays once by itself. One small button skips it, then offers it again.
 const skip = document.createElement('button'); skip.className = 'motion skip'; if (!B.flat) document.getElementById('result').insertBefore(skip, track);
 function watch() { clearInterval(watch.t); const show = () => { skip.hidden = still(); skip.textContent = B.running ? 'Skip' : 'Watch again'; if (!B.running) clearInterval(watch.t); }; show(); watch.t = setInterval(show, 200); }

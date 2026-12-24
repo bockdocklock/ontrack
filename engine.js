@@ -72,10 +72,10 @@ function ucGpa(sems) {
     const keys = halves(s).map(h => s.id + h), before = keys.map(k => seen[k]).filter(Boolean);
     if (!s.c.repeatable) {
       if (before.length === keys.length && before.every(b => b.done)) continue; // already had a C or better: the repeat does not count
-      if (cOrBetter(s.grade)) for (const b of before) if (!b.done && used.includes(b.sem)) used.splice(used.indexOf(b.sem), 1); // the new grade replaces the D or F
+      if (cOrBetter(s.grade)) for (const t of before.flatMap(b => b.done ? [] : b.sems)) if (used.includes(t)) used.splice(used.indexOf(t), 1); // the new grade replaces every D and F before it
     }
     used.push(s);
-    for (const k of keys) seen[k] = { done: cOrBetter(s.grade), sem: s };
+    for (const k of keys) seen[k] = { done: cOrBetter(s.grade), sems: [...(seen[k]?.sems || []), s] };
   }
   let points = 0, h10 = 0, h11 = 0;
   for (const s of used) {
@@ -130,18 +130,19 @@ function graduation(sems, counts) {
 }
 
 // ---------- UC and CSU A-G ----------
-function ag(sems, counts) {
+// early(s): was it finished before fall 2026? UC's math rules got stricter for classes taken after that.
+function ag(sems, counts, early = () => false) {
   const good = sems.filter(s => counts(s) && s.c.area).flatMap(s => halves(s).map(half => ({ ...s, half })));
   const uniq = [], had = new Set();
   for (const s of good) {
     if (s.when === 'ms' && s.c.area !== 'C' && s.c.area !== 'E') continue; // only math and language count from middle school
     if (s.when === 's8' && !'CDE'.includes(s.c.area)) continue;
     const key = s.id + s.half;
-    if (had.has(key) && !s.c.repeatable) continue;
+    if (had.has(key) && !s.c.repeatable) { const first = uniq.find(u => u.id === s.id && u.half === s.half); if (first?.when === 'ms') first.again = true; continue; } // taken again in high school
     had.add(key);
     // Algebra 1A and 1B are one year of algebra spread over two years, so each year is worth one semester here.
     if (/^alg1[ab]$/.test(s.c.subj)) { if (s.half === 2) uniq.push({ ...s, half: s.c.subj === 'alg1a' ? 1 : 2, c: { ...s.c, subj: 'alg1' } }); continue; }
-    uniq.push(s);
+    uniq.push({ ...s });
   }
   const n = (f) => uniq.filter(f).length;
   const subj = (area, name) => n(s => s.c.area === area && s.c.subj === name);
@@ -162,9 +163,12 @@ function ag(sems, counts) {
   // C: three years that include Algebra 1, Geometry and Algebra 2, or Integrated Math 1, 2 and 3.
   // UC takes Integrated Math 2 in place of Geometry, and each integrated class covers the one before it.
   const sem = (name, half) => uniq.some(s => s.c.subj === name && (!half || s.half === half));
-  const algebra2 = sem('alg2', 2) || sem('int3', 2) || sem('adv');
-  const algebra1 = sem('alg1', 2) || sem('int1', 2) || sem('int2') || sem('int3') || sem('alg2') || sem('adv');
-  const geometry = sem('geo', 2) || sem('int2', 2) || sem('int3');
+  const stats = uniq.some(s => s.c.subj === 'stat' && early(s)); // statistics covers Algebra 1 and 2 only if it was finished before fall 2026
+  const algebra2 = sem('alg2', 2) || sem('int3', 2) || sem('adv') || stats;
+  const algebra1 = stats || sem('alg1', 2) || sem('int1', 2) || sem('int2') || sem('int3') || sem('alg2') || sem('adv');
+  // A D or F in a full year of Geometry (not a skipped one) is covered by a higher class, if that was finished before fall 2026.
+  const tried = new Set(sems.filter(s => s.c.subj === 'geo' && s.c.area && s.grade in POINTS).flatMap(halves)).size === 2;
+  const geometry = sem('geo', 2) || sem('int2', 2) || sem('int3') || tried && uniq.some(s => ['alg2', 'adv'].includes(s.c.subj) && early(s));
   const TWIN = { alg1: 'int1', geo: 'int2', alg2: 'int3' }, taken = k => subj('C', k) + subj('C', TWIN[k]);
   let math = n(s => s.c.area === 'C');
   // Both versions of one year, like Geometry and Integrated Math 2, count as one year.
@@ -179,7 +183,8 @@ function ag(sems, counts) {
   done.C = Math.min(math, 6 - missSem) / 2;
   if (missC.length) notes.C = 'Still needs ' + missC.join(', ') + '.';
   else if (math < 6) notes.C = 'Needs one more year of math.';
-  extra.C = Math.max(0, math - 6);
+  // While a must-have class is open, only computer science and statistics are free to count as the elective year.
+  extra.C = missC.length ? Math.max(0, Math.min(math - done.C * 2, n(s => s.c.area === 'C' && ['cs', 'stat'].includes(s.c.subj)))) : Math.max(0, math - 6);
 
   // D: two years from two different sciences out of biology, chemistry, physics; one year can be earth or combined science
   const base = ['bio', 'chem', 'physics'].map(x => Math.min(2, subj('D', x))).reduce((a, b) => a + b, 0);
@@ -190,9 +195,12 @@ function ag(sems, counts) {
   else if (!subj('D', 'bio')) notes.D = 'Fine for UC. CSU also asks for a year of biology.';
 
   // E: finishing level 2 of one language is enough. A higher level covers the lower ones.
-  let e = 0;
-  for (const s of uniq) if (s.c.area === 'E') { const lvl = +s.c.subj.slice(-1); e = Math.max(e, (lvl - 1) * 2 + (s.half === 2 ? 2 : 1)); }
-  done.E = Math.min(4, e) / 2; extra.E = Math.max(0, Math.min(n(s => s.c.area === 'E'), e) - 4);
+  // UC counts a first college class in a language as two years of high school, in most cases.
+  const tongues = {};
+  for (const s of uniq) if (s.c.area === 'E') { const lvl = +s.c.subj.slice(-1) + (s.college ? 1 : 0), t = tongues[s.lang] ??= { e: 0, all: 0, hs: 0 }; t.e = Math.max(t.e, (lvl - 1) * 2 + (s.half === 2 ? 2 : 1)); t.all++; if (s.when !== 'ms' || s.again) t.hs++; }
+  const [main, ...others] = Object.values(tongues).sort((a, b) => Math.min(4, b.e) - Math.min(4, a.e) || a.hs - b.hs);
+  done.E = main ? Math.min(4, main.e) / 2 : 0;
+  extra.E = main ? Math.min(main.hs, Math.max(0, main.all - 4)) + others.reduce((a, t) => a + t.hs, 0) : 0; // a second language counts as the elective year
 
   // F: one year in one art form
   const arts = {}; for (const s of uniq) if (s.c.area === 'F') arts[s.c.subj] = (arts[s.c.subj] || 0) + 1;
@@ -208,14 +216,17 @@ function ag(sems, counts) {
 }
 
 // ---------- Everything together ----------
-function check(entries, grade, COURSES) {
+const schoolYear = (d = new Date()) => d.getFullYear() - (d.getMonth() < 7 ? 1 : 0); // the year this school year started in
+const level = s => s.name.replace(/^(Honors|AP|Advanced) | (Honors|Advanced|Intensive)$/g, ''); // English 2 and English 2 Advanced are the same step
+function check(entries, grade, COURSES, fall = schoolYear()) {
   const sems = semesters(entries, COURSES);
+  const early = s => fall - (grade - (s.when === 'ms' ? 8 : +s.when.replace('s', ''))) < 2026;
   const passed = s => s.grade === 'P' || s.grade in POINTS && s.grade !== 'F';
   const orPlanned = f => s => s.grade === '' || f(s);
   const cPlus = s => cOrBetter(s.grade);
   const grad = { now: graduation(sems, passed), plan: graduation(sems, orPlanned(passed)) };
-  const uc = { now: ag(sems, cPlus), plan: ag(sems, orPlanned(cPlus)) };
-  const before12 = ag(sems.filter(s => s.when !== '12'), orPlanned(cPlus)).total;
+  const uc = { now: ag(sems, cPlus, early), plan: ag(sems, orPlanned(cPlus), early) };
+  const before12 = ag(sems.filter(s => s.when !== '12'), orPlanned(cPlus), early).total;
   const gpa = schoolGpa(sems), ucg = ucGpa(sems);
   const yearsLeft = 12 - grade;
 
@@ -223,19 +234,27 @@ function check(entries, grade, COURSES) {
   const agGaps = AG.filter(([k, , y]) => uc.plan.done[k] < y).map(([k, label, y]) => ({ k, label, short: y - uc.plan.done[k], note: uc.plan.notes[k] }));
 
   // Problems: things that will not fix themselves
-  const problems = [];
-  const later = (s) => sems.some(t => t !== s && t.id === s.id && (t.half === s.half || t.college) && ORDER[t.when] >= ORDER[s.when] && t.row !== s.row && (t.grade === '' || cOrBetter(t.grade)));
+  const problems = [], covered = [];
+  const good = t => t.grade === '' || cOrBetter(t.grade);
+  // Taken again: with a C or better (or still going), or simply a newer try, which then carries the problem.
+  const later = s => sems.some(t => t.row !== s.row && level(t) === level(s) && (t.half === s.half || t.college) && (good(t) ? ORDER[t.when] >= ORDER[s.when] : t.grade && (ORDER[t.when] > ORDER[s.when] || t.when === s.when && t.row > s.row)));
   const label = s => s.name + (s.c.semester || s.college ? '' : ', semester ' + s.half);
+  // Would a C here change anything? If not, the credits or the year are already covered another way.
+  const gap = g => GRAD.reduce((sum, [k]) => sum + Math.max(0, g.need[k] - g.got[k]), 0), asC = s => sems.map(t => t === s ? { ...s, grade: 'C' } : t);
   for (const s of sems) {
-    if (s.when === 'ms' || s.c.grad === 'ask' || later(s)) continue;
-    if (s.grade === 'F') problems.push({ type: 'F', text: `${label(s)}: an F earns no credit.` + (['elec', 'art'].includes(s.c.grad) ? ' You can make up the 5 credits with another class.' : ' If this class is required, it has to be repeated.') });
-    else if (s.grade === 'D' && s.c.area && uc.plan.done[s.c.area] < AG.find(a => a[0] === s.c.area)[2])
-      problems.push({ type: 'D', text: `${label(s)}: a D counts for graduation, but UC and CSU need a C.` });
-    else continue;
-    Object.assign(problems[problems.length - 1], { course: s.name, area: s.c.area, grade: s.grade });
+    if (s.when === 'ms' || s.c.grad === 'ask' || !(s.grade === 'D' || s.grade === 'F') || later(s)) continue;
+    const noCredit = s.grade === 'F' && gap(graduation(asC(s), orPlanned(passed))) < gap(grad.plan);
+    const noYear = !!s.c.area && ag(asC(s), orPlanned(cPlus), early).done[s.c.area] > uc.plan.done[s.c.area];
+    if (s.half === 1 && 'CE'.includes(s.c.area || '-') && sems.some(t => t.row === s.row && t.half === 2 && t.grade === '')) covered.push(s.name);
+    if (!noCredit && !noYear) continue;
+    const open = gradGaps.find(g => g.k === s.c.grad && !['elec', 'art'].includes(g.k));
+    const text = noCredit ? `an F earns no credit.${open ? ` You still need those ${s.cr} credits in ${/^(English|PE|U\.S\.)/.test(open.label) ? open.label : open.label.toLowerCase()}.` : ` You can make up the ${s.cr} credits with another ${s.c.grad === 'art' && grad.plan.got.art < grad.plan.need.art ? 'art ' : ''}class.`}`
+      : s.c.subj === 'chem' && s.half === 1 && sems.some(t => t.row === s.row && t.half === 2 && cOrBetter(t.grade)) ? `UC needs a C. CSU accepts the C or better from semester 2.`
+      : s.grade === 'F' ? 'UC and CSU need a C.' : 'a D counts for graduation, but UC and CSU need a C.';
+    problems.push({ type: noCredit ? 'F' : 'D', text: `${label(s)}: ${text}`, course: s.name, area: s.c.area, grade: s.grade, block: noYear ? s.c.area : '' });
     // 9th grade marks are not in the UC GPA, so repeating them helps with A-G but not with that GPA.
     if (s.c.area) problems[problems.length - 1].tip = grade > 11 ? 'Ask your counselor whether there is still time to repeat it.'
-      : s.when === '9' ? 'Repeat it with a C or better and it counts for A-G. 9th grade marks are not part of the UC GPA.'
+      : ORDER[s.when] <= ORDER['9'] ? `Repeat it with a C or better and it counts for A-G. ${s.when === '9' ? '9th grade marks' : 'Marks from before 9th grade'} are not part of the UC GPA.`
       : 'If you repeat it by the summer after 11th grade, the new grade replaces the old one in your UC GPA.';
   }
   if (ucg.n && ucg.capped < 2.5) problems.push({ type: 'gpa', text: `Your UC/CSU GPA is ${ucg.capped.toFixed(2)}. CSU asks for 2.50 and UC asks for 3.00.` });
@@ -247,10 +266,16 @@ function check(entries, grade, COURSES) {
     if (short > yearsLeft * 60) problems.push({ type: 'grad', text: `You would still need ${short} credits after this year. Six classes a year gives ${yearsLeft * 60}.` });
     const langGrad = (grad.plan.need.lang - grad.plan.got.lang) / 10;
     if (langGrad > yearsLeft) problems.push({ type: 'grad', text: 'World language: two levels take two years, so a regular schedule no longer fits. Ask about summer or outside classes.' });
+    // English and math come one year at a time, so they can run out of years before the credits do.
+    const eng = gradGaps.find(g => g.k === 'eng')?.short || 0, math = agGaps.find(g => g.k === 'C')?.short || 0, left = `${yearsLeft} school ${yearsLeft === 1 ? 'year' : 'years'}`;
+    if (short <= yearsLeft * 60) {
+      if (eng > yearsLeft * 10) problems.push({ type: 'grad', text: `English: you still need ${eng} credits, and a normal year gives 10. You have ${left} left. Ask about summer or outside classes.` });
+      if (math > yearsLeft) problems.push({ type: 'ag', text: `Math: UC and CSU need ${math} more years, and you have ${left} left. Ask about two math classes at once, or a summer or outside class.` });
+    }
   }
   if (grade >= 11 && before12 < 11) problems.push({ type: 'ag', text: `UC wants 11 of the 15 A-G years finished before 12th grade. You have ${before12} so far, counting classes in progress.` });
 
   const ask = [...new Set(sems.filter(s => s.c.grad === 'ask').map(s => s.name))]; // names only the counselor can place
-  return { ask, sems, grad, uc, before12, gpa, ucg, yearsLeft, gradGaps, agGaps, problems };
+  return { ask, covered: [...new Set(covered)], sems, grad, uc, before12, gpa, ucg, yearsLeft, gradGaps, agGaps, problems };
 }
 if (typeof module !== 'undefined') module.exports = { check, semesters, schoolGpa, ucGpa, graduation, ag, WHENS, GRAD, AG, cOrBetter };

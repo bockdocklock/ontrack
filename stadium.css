@@ -8,8 +8,8 @@
 /* welcome panel */
 .pitch{position:relative;z-index:2;border-radius:28px 28px 0 0;margin-top:-22px;box-shadow:0 -10px 34px #0b173033}
 @media(min-width:900px){
- #welcome{position:relative;display:block}.scene{height:100vh;min-height:620px}
- .pitch{position:absolute;left:max(48px,calc(50vw - 560px));top:50%;transform:translateY(-54%);width:440px;margin:0;border-radius:32px;padding:36px 34px;box-shadow:0 30px 70px -12px #0b173080,0 4px 14px #0b173026}
+ #welcome{position:relative;display:grid}.scene,.pitch{grid-area:1/1}.scene{min-height:max(100vh,620px)} /* a panel taller than the window makes the page taller, so nothing is cut off */
+ .pitch{align-self:center;width:440px;margin:20px 0 max(20px,5vh) max(48px,calc(50vw - 560px));border-radius:32px;padding:36px 34px;box-shadow:0 30px 70px -12px #0b173080,0 4px 14px #0b173026}
  .pitch>*{text-align:left}.pitch h1{font-size:54px}.pitch .btns{grid-template-columns:1fr}
  .tools{right:20px}}
 /* the richer runner */
