@@ -3,7 +3,8 @@
 // A blank grade means "in progress or planned".
 // A class from outside Dublin High also has from: 'hs' (online or another high school) or 'college', and cr: the credits
 // Dublin High approved, 0 if none. It can also have as: the name on the student's own transcript, only for showing.
-// Dublin High's own classes never need it. A sport season has no grade, only 'P' once it is finished.
+// from: 'old' is the school a student moved from: those classes count like Dublin High's own, with no limit.
+// Dublin High's own classes never need any of this. A sport season has no grade, only 'P' once it is finished.
 
 const WHENS = [
   ['ms', 'Middle school'], ['s8', 'Summer before 9th'], ['9', '9th grade'], ['s9', 'Summer after 9th'],
@@ -95,7 +96,7 @@ function graduation(sems, counts) {
   for (const s of sems) {
     if (!counts(s) || !s.cr) continue;
     const c = s.c;
-    if (c.sport) { if (['10', '11', '12'].includes(s.when) && sports < 10) sports += 5; continue; } // takes 5 PE credits off a season, 10 at most, and earns none
+    if (c.sport) { if (['10', '11'].includes(s.when) && sports < 10) sports += 5; continue; } // takes 5 PE credits off a season in 10th or 11th, 10 at most, and earns none
     if (s.when === 's8' && !'CDE'.includes(c.area || '-')) continue; // before 9th grade only math, science and language count
     if (['alg1', 'alg1b', 'int1', 'int2', 'int3', 'alg2', 'adv'].includes(c.subj)) algebra = true;
     if (s.when === 'ms') { // no credit for middle school, but it can cover a language level

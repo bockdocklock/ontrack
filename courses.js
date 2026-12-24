@@ -4,7 +4,8 @@
 // Classes from earlier years: UC's 2024-25 list for Dublin High and the 2023-24 catalog.
 // Graduation bucket and DHS weighting: DUSD Grades 9-12 Course Catalog 2023-24 (newest one that could be opened).
 //
-// Computer Science Essentials: a recent Dublin High transcript files it as physical science.
+// Computer Science Essentials: the catalog and the 2027-28 planning sheets call it an elective, so it is one here.
+// One recent transcript seems to list it under physical science, so the page says to ask the counselor.
 //
 // One class per line:  name | graduation bucket | UC area | UC subject | flags
 // Buckets: eng math life phys world us civ econ art lang pe health elec, and ask = the student has to ask the counselor
@@ -191,7 +192,7 @@ Marching band or color guard | pe | | | srb
 # Computer science and engineering
 AP Computer Science A | elec | C | cs | wu
 AP Computer Science Principles | elec | D | other | wu
-Computer Science Essentials | phys | D | other |
+Computer Science Essentials | elec | D | other |
 Cybersecurity | elec | D | other |
 Intro to Engineering Design | elec | D | other |
 Honors Principles of Engineering | elec | D | other | wu

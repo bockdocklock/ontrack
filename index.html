@@ -47,6 +47,7 @@ a{color:inherit}
 .go{min-height:56px;border:0;border-radius:18px;background:var(--sun);color:var(--navy);font-size:20px;font-weight:750;padding:10px 26px;transition:transform .12s}
 .go:active,.chip:active,.tile:active{transform:scale(.96)}
 .line{min-height:48px;border:2px solid var(--edge);border-radius:16px;background:var(--paper);font-weight:650;padding:8px 18px}
+.bug{text-align:center;padding:6px 20px}.bug a{display:inline-block;color:inherit}.bug .small{display:block}.pitch .bug{text-align:left;padding:0}.pitch .bug a{padding-left:0}
 .plain{min-height:48px;border:0;background:none;font-weight:650;padding:8px 12px;text-decoration:underline;text-underline-offset:4px}
 
 /* Welcome: the runner stays, the world goes by */
@@ -250,6 +251,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
     <div class="btns"><button class="go" id="begin">Check my classes</button><button class="line" id="example">See an example first</button></div>
     <p class="small soft">No account. Your classes stay in this browser.</p>
     <p class="small soft">Made by a Dublin High student with AI help. Not an official school site. Your counselor has the final word.</p>
+    <p class="bug"><a class="plain" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSdiLxmI8PfI4M6FN8mZNSxEwqszec_JgHaX1uhMK96eHH_Ckw/viewform">Report a bug<span class="vh"> (opens a short Google Form in a new tab)</span></a><span class="small soft">Short Google Form. Leave out your name and grades.</span></p>
   </div>
 </main>
 
@@ -257,6 +259,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
   <div class="top"><button class="plain" id="back">Back</button><div class="mini" id="mini" role="progressbar" aria-label="How far you are" aria-valuemin="0" aria-valuemax="100"></div><button class="motion" data-sound></button></div>
   <nav class="tabs" aria-label="Steps"><p id="where" class="small soft"></p><ol id="steps"></ol></nav>
   <div class="step" id="step"></div>
+  <p class="bug"><a class="plain" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSdiLxmI8PfI4M6FN8mZNSxEwqszec_JgHaX1uhMK96eHH_Ckw/viewform">Report a bug<span class="vh"> (opens a short Google Form in a new tab)</span></a></p>
   <div class="act" id="act"><span id="count" role="status"></span><button class="go" id="next"></button></div>
 </main>
 
@@ -286,17 +289,19 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <li>UC/CSU: only A-G classes from the summer after 9th grade to the summer after 11th, wherever you took them, with a limit on extra honors points. UC asks for 3.00 and CSU asks for 2.50.</li></ul></details>
       <details><summary>What this can't do</summary><ul class="dots">
         <li>Class names come from the 2027-28 planning sheets and UC's lists for 2024-25 and 2026-27. Diploma rules come from the 2023-24 district catalog, the newest one that could be opened, so new classes may count differently.</li>
+        <li>Marks: Dublin High only gives letter grades. A W/F counts as an F, so pick F. A P or NC from another school can't be entered here, so leave it empty and ask your counselor.</li>
         <li>Integrated Math: UC counts Integrated Math 1, 2 and 3 as three years of math and takes Integrated Math 2 in place of Geometry. If you took both versions of the same year, it counts once here.</li>
         <li>Classes with another name: you say what kind of class it is, and this page can't check that. The class has to be on that school's own A-G list to count for UC and CSU.</li>
         <li>Repeats: both grades stay in the GPA and weighted GPA here, because the catalog doesn't say what Dublin High does. The UC/CSU GPA follows UC's rule.</li>
         <li>Outside classes: Dublin High wants a counselor's yes before you sign up, and an official transcript after. It counts at most 40 outside credits, 20 in one subject, and says it mostly approves classes it doesn't offer, or retakes. This page can't tell whether yours will be approved.</li>
         <li>Outside classes for UC and CSU: the school or website has to have the class on its own A-G list. UC gives a college class one grade and one honors point. This page adds the point only for college and AP classes.</li>
         <li>Not published, so ask your counselor: how many credits a college class is worth, and whether an AP class from another school gets the weighted point. Here it doesn't.</li>
-        <li>Sports: a school team or marching band season from 10th grade takes 5 credits off the PE you need, 10 at most. A recent Dublin High transcript shows it as an exemption with 0 credits, so you still need 230 credits from classes here. You need 75 hours, a 2.0 GPA and six classes, and you have to apply. The newest Dublin High form that could be opened is from 2018.</li>
+        <li>Sports: a school team or marching band season takes 5 credits off the PE you need, 10 at most, and only in 10th and 11th grade. Freshmen take PE, and seniors who still need PE credits take the class. It earns no credits, so you still need 230 from classes here. You need 75 hours and a 2.0 GPA, and you have to apply. These are Emerald High's current rules, which cite district policy. No current Dublin High page could be opened, so check with the athletics office.</li>
         <li>Special education (SAI) classes count for the diploma only, because they aren't on UC's list. Ask your case manager. A few subjects are a best guess, because the catalog doesn't name one.</li>
         <li>ROP classes that take two periods give 20 credits a year. The catalog doesn't say if they count twice in the GPA, so here they count once.</li>
-        <li>Computer Science Essentials is filed as physical science on a recent Dublin High transcript, so it is here too. Whether other engineering and computer classes are filed that way isn't published, so they count as electives.</li>
-        <li>Ethnic studies is treated as an elective. The board's May 2025 papers proposed dropping it as a requirement, and one report says the board did not require it. Please check with your counselor.</li>
+        <li>Computer science and engineering classes are electives in the catalog and on the planning sheets, so they are electives here. One recent transcript seems to list Computer Science Essentials under physical science, so ask your counselor before you count on that.</li>
+        <li>Ethnic studies is treated as an elective. The board's May 2025 papers proposed dropping it as a requirement, and one report says the board did not require it. The 2027-28 planning sheets list it as an elective.</li>
+        <li>Personal finance: under state law, students who graduate in 2031 or later also need a semester of it. This page doesn't check that yet.</li>
         <li>Meeting the minimum does not mean getting in. Many UC and CSU campuses want more.</li></ul></details>
       <details><summary>Where the rules come from</summary><p class="small soft" style="padding-bottom:8px">All read on December 23, 2026.</p><ul class="dots">
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dublin-high-school-counseling/graduation-requirements">Dublin High counseling: graduation requirements</a></li>
@@ -304,12 +309,15 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dublin-high-school-counseling/course-planning-sheets">Course planning sheets for 2027-28</a> (class names)</li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://hs-articulation.ucop.edu/agcourselist/institution/2751">UC's A-G course list for Dublin High, 2026-27 and 2024-25</a> (which classes count, honors, and Integrated Math)</li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dublin-high-school-counseling/outside-courses-for-alternative-credit">Dublin High counseling: outside courses</a> (with the district rule, AR 6146.11, from March 2022)</li>
-        <li><a target="_blank" rel="noopener noreferrer" href="https://www.emeraldhsmusic.org/join/pe-exemption">Athletic PE rules for Dublin High</a>, as Emerald High's music site prints them</li>
+        <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/emeraldathletics/info/pe-exemption">PE exemption rules on Emerald High's athletics page</a> (sports, 10th and 11th grade only)</li>
+        <li><a target="_blank" rel="noopener noreferrer" href="https://www.emeraldhsmusic.org/join/pe-exemption">PE exemption for marching band</a>, on Emerald High's music site</li>
+        <li><a target="_blank" rel="noopener noreferrer" href="https://edsource.org/2026/california-high-school-finance-course">EdSource: the personal finance requirement</a></li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://admission.universityofcalifornia.edu/counselors/_files/documents/quick-reference-guide-to-uc-admissions.pdf">UC quick reference guide, August 2026</a> (UC GPA, repeats, 11 before 12th grade)</li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://admission.universityofcalifornia.edu/counselors/_files/documents/csu-uc-comparison-matrix.pdf">UC and CSU comparison, September 2026</a> (Integrated Math 2 in place of Geometry)</li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://www.calstate.edu/attend/student-services/Documents/csu-admission-handbook.pdf">CSU admission handbook</a> (2.50 GPA)</li></ul></details>
     </div>
     <p class="honest">Made by a Dublin High student with AI help. Not an official school site. Your counselor has the final word.</p>
+    <p class="bug"><a class="plain" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSdiLxmI8PfI4M6FN8mZNSxEwqszec_JgHaX1uhMK96eHH_Ckw/viewform">Report a bug<span class="vh"> (opens a short Google Form in a new tab)</span></a><span class="small soft">Short Google Form. Leave out your name and grades.</span></p>
     <p style="text-align:center"><button class="plain" data-sound></button><button class="plain" data-motion></button></p>
   </div>
 </main>

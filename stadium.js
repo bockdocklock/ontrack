@@ -35,7 +35,7 @@ let runs = 0;
 const still = () => document.documentElement.classList.contains('still');
 
 function stadium(canvas, card) { // card: the box next to the runner on a wide screen, so the runner never ends up behind it
-  const x = canvas.getContext?.('2d'); if (!x) return { welcome() { hero.hidden = false; }, result() {}, wake() {}, frame() {} }; // no canvas: show the drawn runner instead
+  const x = canvas.getContext?.('2d'); if (!x) return { flat: true, welcome() { hero.hidden = false; }, result() {}, wake() {}, frame() {} }; // no canvas: show the drawn runner instead
   let W = 640, k = 1, t = 0, dist = 0, speed = 0, y = 0, vy = 0, squash = 0, sky = 0, skyTo = 0, cheer = 0, bits = [], dust = [], hurdles = [], signs = [], mode = '', end = 0, goal = 0, credits = 0, plan = 0, stuck = false, won = false, at = .5, run = 0, before = null, beat = 0;
   const LENGTH = 1900; // how far 230 credits is
   const X = () => W * at;
@@ -157,11 +157,11 @@ const stage = document.querySelector('.scene > div[aria-hidden]'), hero = docume
 stage.innerHTML = ''; hero.hidden = true; stage.append(hero);
 const intro = at(stage, hero), track = at(document.getElementById('result'), document.querySelector('.answer')); track.className = 'track'; track.setAttribute('role', 'img');
 const A = stadium(intro, document.querySelector('.pitch')), B = stadium(track);
-document.getElementById('lap').style.display = 'none';
+if (B.flat) track.remove(); else document.getElementById('lap').style.display = 'none'; // no canvas: the drawn lap stays
 new MutationObserver(() => { (document.getElementById('welcome').hidden ? B : A).wake(); watch(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 window.LOOK = { front: A, back: B, art: { runner, hurdle }, view: step => { if (step === 'welcome') A.welcome(); }, result: (now, plan, blocks) => { B.result(now, plan, blocks); watch(); }, stadium };
 // The run plays once by itself. One small button skips it, then offers it again.
-const skip = document.createElement('button'); skip.className = 'motion skip'; document.getElementById('result').insertBefore(skip, track);
+const skip = document.createElement('button'); skip.className = 'motion skip'; if (!B.flat) document.getElementById('result').insertBefore(skip, track);
 function watch() { clearInterval(watch.t); const show = () => { skip.hidden = still(); skip.textContent = B.running ? 'Skip' : 'Watch again'; if (!B.running) clearInterval(watch.t); }; show(); watch.t = setInterval(show, 200); }
 skip.addEventListener('click', () => { B.running ? B.skip() : B.replay(); watch(); });
 }

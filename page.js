@@ -37,7 +37,7 @@ const ICON = {
 ICON['Special education'] = ICON['Other electives'];
 const CAP = '<g class="body"><path d="M31-6 55 3 31 12 7 3Z" fill="#12233f" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M52 4v9" stroke="#fff" stroke-width="2"/><circle cx="52" cy="15" r="2.5" fill="#fff"/></g>';
 const SPORTS = ['Fall sport', 'Winter sport', 'Spring sport', 'Marching band or color guard'];
-const tapFor = when => TAP[when].split('|').concat(+when > 9 ? SPORTS : []);
+const tapFor = when => TAP[when].split('|').concat(when === '10' || when === '11' ? SPORTS : []);
 // Classes that can be added together in one tap
 const USUAL = { 9: ['English 1', 'Biology', 'Freshman PE', 'Contemporary Health'], 10: ['English 2', 'World History', 'Chemistry', 'PE, any class (full year)'], 11: ['English 3', 'U.S. History'], 12: ['Civics', 'Economics'] };
 const LOOK = window.LOOK || {}; // an optional richer look can swap the drawings (see stadium.js)
@@ -84,7 +84,7 @@ function load() {
       const list = s.list.slice(0, 200).filter(e => e && COURSES[e.course] && e.when in ORDER).map(e => {
         const c = COURSES[e.course], out = { course: e.course, when: e.when, s1: e.s1 in POINTS || c.sport && e.s1 === 'P' ? e.s1 : '', s2: e.s2 in POINTS ? e.s2 : '' };
         if (clean(e.as)) out.as = clean(e.as);
-        return ['hs', 'college'].includes(e.from) ? { ...out, from: e.from, cr: [5, 10].includes(e.cr) ? e.cr : 0 } : out;
+        return e.from === 'old' ? { ...out, from: 'old' } : ['hs', 'college'].includes(e.from) ? { ...out, from: e.from, cr: [5, 10].includes(e.cr) ? e.cr : 0 } : out;
       });
       const grade = [9, 10, 11, 12].includes(s.grade) ? s.grade : null;
       return { grade, sample: false, list, step: grade ? (typeof s.step === 'string' ? s.step : list.length ? 'result' : 'welcome') : list.length ? 'grade' : 'welcome' };
@@ -175,7 +175,7 @@ function drawChips(fresh) {
   // Leave out a class already passed with a C or better in another year.
   const passed = new Set(state.list.filter(e => e.when !== w && [e.s1, COURSES[e.course].semester ? 'A' : e.s2].every(cOrBetter) && !COURSES[e.course].repeatable).map(e => e.course));
   for (const c of new Set([...tapFor(w).filter(c => !passed.has(c)), ...mine])) (by[COURSES[c].sport ? SP : COURSES[c].group] ??= []).push(c);
-  $('groups').innerHTML = [...new Set(Object.values(COURSES).map(c => c.group)), SP].filter(g => by[g]).map(g => `<div class="group" role="group" aria-label="${GROUPS[g] || g}"><h3><svg viewBox="0 0 28 28" aria-hidden="true">${ICON[g] || ICON['PE and health']}</svg>${GROUPS[g] || g}</h3>${g === SP ? '<p class="soft small">A school team season can take 5 credits off the 20 you need in PE, 10 at most, if you apply and it is approved. It earns no credits. Club teams don\'t count.</p>' : ''}<div class="chips">${by[g].map(c => {
+  $('groups').innerHTML = [...new Set(Object.values(COURSES).map(c => c.group)), SP].filter(g => by[g]).map(g => `<div class="group" role="group" aria-label="${GROUPS[g] || g}"><h3><svg viewBox="0 0 28 28" aria-hidden="true">${ICON[g] || ICON['PE and health']}</svg>${GROUPS[g] || g}</h3>${g === SP ? '<p class="soft small">In 10th and 11th grade, a school team season can take 5 credits off the 20 you need in PE, 10 at most, if you apply and it is approved. Seasons in 9th and 12th don\'t count. It earns no credits. Club teams don\'t count.</p>' : ''}<div class="chips">${by[g].map(c => {
     const n = mine.filter(x => x === c).length;
     return `<button class="chip${c === fresh ? ' new' : ''}" data-c="${c}" aria-pressed="${n > 0}">${c}${n > 1 ? ` (${n} times)` : ''}</button>`; }).join('')}</div></div>`).join('');
 }
@@ -189,7 +189,7 @@ function drawMarks() { $('marks').innerHTML = inYear(yearOf(state.step)).map(([e
 
 // ---------- summer, online and college classes
 let draft = null;
-const WHERE = { '': ['Dublin High or DUSD summer school', 'Counts like any class at school.'], hs: ['Online or another high school', 'Needs a yes from your counselor before you sign up.'], college: ['Community college', 'One term counts as a full year for UC and CSU.'] };
+const WHERE = { '': ['Dublin High or DUSD summer school', 'Counts like any class at school.'], hs: ['Online or another high school', 'Needs a yes from your counselor before you sign up.'], college: ['Community college', 'One term counts as a full year for UC and CSU.'], old: ['My old high school, before I moved here', 'Counts like a class at Dublin High.'] };
 function drawOut() {
   const list = inYear('out');
   $('step').innerHTML = `<h1 tabindex="-1">Any summer, online or college classes?</h1>
@@ -228,8 +228,9 @@ const outCard = (e, i) => { const n = esc(nameOf(e)), ask = e.course === UNSURE,
   return `<div class="mark"><div class="cardhead"><h3>${n}</h3><button class="plain" data-drop="${i}">Remove<span class="vh"> ${n}</span></button></div>
   <p class="soft small">${LABEL[e.when]}. ${WHERE[e.from || ''][0]}.</p>${marksFor(e, i)}${e.as ? `<label class="field">Counted as<select data-i="${i}" data-kind>${kindOptions(e.course)}</select></label>` : ''}${ask ? `<p class="soft small">Ask your counselor what kind of class this is. Until you pick one, it counts for nothing here. You can also look for it on ${UCLIST}, under that school's name.</p>`
   : ms ? `<p class="soft small">${'CE'.includes(COURSES[e.course].area || '-') ? 'From 7th or 8th grade, it counts for UC and CSU. It gives no diploma credits.' : 'Only math and languages count from middle school.'}</p>`
+  : e.from === 'old' ? '<p class="soft small">It counts like a class at Dublin High here. Your counselor decides how the credits from your old school move over.</p>'
   : e.from ? `<label class="field">Credits Dublin High approved<select data-i="${i}" data-cr>${[[0, 'None yet, or not sure'], [5, '5 credits'], ...(COURSES[e.course].semester && e.from !== 'college' ? [] : [[10, '10 credits']])].map(([v, t]) => `<option value="${v}" ${e.cr === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-  <p class="soft small">${e.cr ? 'It counts for your diploma and your school GPA, without the extra weighted point.' : 'It counts for UC and CSU only. Dublin High adds it after a counselor approves it and gets the transcript.'}</p>` : ''}</div>`; };
+  <p class="soft small">${e.cr ? 'It counts for your diploma and your school GPA, without the extra weighted point.' + (e.from === 'college' ? ' Dublin High\'s counseling page says summer college classes earn elective credit, so ask before you count on it for a required subject.' : '') : 'It counts for UC and CSU only. Dublin High adds it after a counselor approves it and gets the transcript.'}</p>` : ''}</div>`; };
 const kindPart = () => { const g = guess(draft.as, draft.from); return `${g && g !== draft.course ? `<button class="line usual" id="agree" data-kindis="${g}">Sounds like ${kindName(g)}. Use that</button>` : ''}
   <label class="field">What kind of class is it?<select id="kind">${kindOptions(draft.course)}</select></label>
   <p class="soft small">Check it on ${UCLIST}, under that school's name. If it isn't there, it doesn't count for UC or CSU.</p>`; };
@@ -252,11 +253,12 @@ const KEYS = { 'Integrated Math 1': 'int math 1 im1 im 1 math 1 integrated 1 sec
   'Intro to Engineering Design': 'ied', 'Honors Principles of Engineering': 'poe', 'Honors Digital Electronics': 'de', 'Computer Integrated Manufacturing': 'cim', 'Honors Civil Engineering and Architecture': 'cea', 'World War II': 'ww2 wwii', 'Graphic Publications (Yearbook)': 'yearbook', 'AP 2-D Art and Design': 'ap 2d art', 'AP 3-D Art and Design': 'ap 3d art', 'Another language, level 1': 'korean japanese german latin hindi telugu tamil arabic 1', 'Another language, level 2': 'korean japanese german latin hindi telugu tamil arabic 2', 'Another language, level 3': 'korean japanese german latin hindi telugu tamil arabic 3', 'Another language, level 4': 'korean japanese german latin hindi telugu tamil arabic 4',
   'Fall sport': 'football flag football cross country xc girls golf girls tennis girls volleyball water polo sideline cheer', 'Winter sport': 'basketball soccer wrestling competitive cheer dance team', 'Spring sport': 'badminton baseball softball beach volleyball diving swimming swim boys golf lacrosse stunt boys tennis track and field boys volleyball', 'Marching band or color guard': 'irish guard colorguard' };
 // The full titles on UC's list and on transcripts, where they differ from the short names here
-const OFFICIAL = { 'AP Government and Politics': 'ap government and politics united states|ap us government and politics', 'AP U.S. History': 'ap united states history', 'U.S. History': 'united states history', 'AP English Language': 'ap english language and composition', 'AP English Literature': 'ap english literature and composition', 'Expository Writing': 'csu expository reading and writing|erwc', 'ELD 3': 'eld level 3', 'ELD 4': 'eld level 4', 'ELD 1': 'eld level 1', 'ELD 2': 'eld level 2', 'Contemporary Issues through Science Fiction': 'examining contemporary issues through classic science fiction|contemporary issues through classic scientific literature', 'Dystopian Literature': 'exploring society through dystopian literature', 'Asian American Experience': 'the asian american experience literature to break barriers', 'Algebra 1A': 'algebra 1 a b', 'Algebra 1B': 'algebra 1 a b',
+const PE_NAMES = 'cooperative physical education|cooperative pe|dance 1 pe|dance 2 pe|dance 3 pe|team sports|walking for fitness|intro to weight lifting|yoga stretch and strength|running for fitness|football weights|fundamentals of track and field|fund of track field|speed and strength training baseball basketball|6th athletic gael';
+const OFFICIAL = { 'PE, any class (full year)': PE_NAMES, 'PE, any class (one semester)': PE_NAMES, 'Freshman PE': 'freshman physical education', 'AP Government and Politics': 'ap government and politics united states|ap us government and politics', 'AP U.S. History': 'ap united states history', 'U.S. History': 'united states history', 'AP English Language': 'ap english language and composition', 'AP English Literature': 'ap english literature and composition', 'Expository Writing': 'csu expository reading and writing|erwc', 'ELD 3': 'eld level 3', 'ELD 4': 'eld level 4', 'ELD 1': 'eld level 1', 'ELD 2': 'eld level 2', 'Contemporary Issues through Science Fiction': 'examining contemporary issues through classic science fiction|contemporary issues through classic scientific literature', 'Dystopian Literature': 'exploring society through dystopian literature', 'Asian American Experience': 'the asian american experience literature to break barriers', 'Algebra 1A': 'algebra 1 a b', 'Algebra 1B': 'algebra 1 a b',
   'Honors Principles of Engineering': 'pltw principles of engineering honors', 'Honors Biomedical Innovations': 'biomedical innovation', 'Honors Digital Electronics': 'digital electronics honors', 'Honors Aerospace Engineering': 'aerospace engineering honors', 'Honors Medical Interventions': 'medical intervention', 'Engineering Capstone': 'capstone course engineering design and development', 'Intro to Engineering Design': 'introduction to engineering design', 'AP Chinese Language': 'ap chinese language and culture', 'AP French': 'ap french language and culture', 'AP Spanish Language': 'ap spanish language and culture', 'Animation and Motion Graphics': 'animation and motion graphics 1', 'Concert Band': 'band 1 concert band', 'Symphonic Band': 'band 2 symphonic band', 'Honors Jazz Ensemble': 'band 3 honors jazz ensemble', 'Honors Wind Ensemble': 'band 3 honors wind ensemble', 'String Orchestra': 'orchestra 1 string orchestra', 'Philharmonic Orchestra': 'orchestra 2 philharmonic orchestra', 'Honors Chamber Orchestra': 'orchestra 3 honors chamber orchestra',
   'Internet Engineering 1': 'cisco ccna introduction to networks', 'Cybersecurity and ICT Essentials': 'cybersecurity ict essentials 1', 'Ethnic Studies': 'ethnic studies 1', 'Intro to Criminal Justice': 'introduction to criminal justice cj csi', 'Personal Finance': 'personal finance ngpf semester course managing your money to meet your goals', 'Auto Body Repair 2': 'advanced auto body repair', 'Intro to Health Careers': 'introduction to health careers a and b', 'Sports Medicine': 'sports medicine athletic trainer 1', 'Drama 3 Honors': 'honors drama 3', 'Intermediate Painting': 'intermediate painting and printmaking', 'Musical Theater': 'intro to musical theatre', 'Honors U.S. Government (We the People)': 'honors us government and politics we the people emphasis', 'Mandarin 1': 'chinese mandarin 1', 'Mandarin 2': 'chinese mandarin 2', 'Mandarin 3': 'chinese mandarin 3', 'Mandarin 4 Honors': 'honors chinese mandarin 4', 'Trigonometry': 'trigonometry and other functions', 'Student Leadership': 'leadership asb' };
 const NOISE = /\b(pltw|rop|cp|hp|p)\b/g; // tags schools add to a title
-const plainText = s => s.toLowerCase().replace(/u\.s\./g, 'us').replace(/[^a-z0-9]+/g, ' ').replace(/\biii\b/g, '3').replace(/\bii\b/g, '2').replace(/\biv\b/g, '4').replace(/ i\b/g, ' 1').trim();
+const plainText = s => s.toLowerCase().replace(/u\.s\./g, 'us').replace(/\bp\.\s?e\b\.?/g, 'pe').replace(/[^a-z0-9]+/g, ' ').replace(/\biii\b/g, '3').replace(/\bii\b/g, '2').replace(/\biv\b/g, '4').replace(/ i\b/g, ' 1').trim();
 const COMMON = new Set(Object.values(TAP).flatMap(l => l.split('|'))); // classes most students take win a tie
 const INDEX = Object.values(COURSES).map(c => ({ c, name: plainText(c.name), words: plainText(c.name).split(' '), keys: plainText(KEYS[c.name] || '').split(' '), long: plainText((OFFICIAL[c.name] || '').replace(/\|/g, ' ')).split(' '), group: plainText(c.group).split(' '), joined: [c.name, KEYS[c.name], ...(OFFICIAL[c.name] || '').split('|')].filter(Boolean).map(s => ' ' + plainText(s) + ' ') }));
 function slips(a, b) { // how many letters are wrong, missing, extra or swapped
@@ -285,7 +287,7 @@ function toast(text, undo) {
   const me = $('toast').firstChild; setTimeout(() => { if (me.isConnected && !me.contains(document.activeElement)) me.remove(); }, undo ? 8000 : 2200);
 }
 const refresh = c => { drawChips(c); nameNext(); save(); };
-function add(course) { if (COURSES[course].sport && yearOf(state.step) === '9') return toast('PE exemptions for sports start in 10th grade. Everyone takes PE in 9th.'); sound('tick'); state.list.push({ course, when: yearOf(state.step), s1: '', s2: '' }); refresh(course); hop($('mini').firstChild); }
+function add(course) { if (COURSES[course].sport && !['10', '11'].includes(yearOf(state.step))) return toast(yearOf(state.step) === '12' ? 'Sports only take PE credits off in 10th and 11th grade. Seniors who still need PE take the class.' : 'PE exemptions for sports start in 10th grade. Everyone takes PE in 9th.'); sound('tick'); state.list.push({ course, when: yearOf(state.step), s1: '', s2: '' }); refresh(course); hop($('mini').firstChild); }
 function drop(course) {
   const i = state.list.findLastIndex(e => e.course === course && e.when === yearOf(state.step)); if (i < 0) return;
   const [gone] = state.list.splice(i, 1); refresh(course);
@@ -311,10 +313,10 @@ function moves(r) {
   if (state.grade < 12 && r.uc.plan.done.C >= 3 && r.sems.filter(s => s.c.area === 'C').length < 8) tips.push('UC asks for 3 years of math and recommends 4. For science it asks for 2 and recommends 3.');
   const old = state.list.filter(e => +e.when < state.grade && !COURSES[e.course].sport && !e.s1 && !e.s2).length;
   if (old && !ungraded(r)) tips.push(`${old} ${old === 1 ? 'class from an earlier year has' : 'classes from earlier years have'} no grade yet, so ${old === 1 ? 'it isn\'t' : 'they aren\'t'} counted as done.`);
-  if (r.grad.plan.got.phys >= 10 && r.sems.some(s => s.name === 'Computer Science Essentials') && !r.sems.some(s => s.c.grad === 'phys' && s.name !== 'Computer Science Essentials')) tips.push('Dublin High seems to file Computer Science Essentials as physical science. Ask your counselor if it can take the place of chemistry or physics.');
+  if (r.grad.plan.got.phys < 10 && r.sems.some(s => s.name === 'Computer Science Essentials')) tips.push('Computer Science Essentials counts as an elective here, like in the school catalog. Some transcripts seem to list it as physical science, so ask your counselor before you count on that.');
   if (r.ask.length) tips.push(`Ask your counselor what ${r.ask.length === 1 ? 'this class counts' : 'these classes count'} as: ${r.ask.join(', ')}. Until then ${r.ask.length === 1 ? 'it is' : 'they are'} left out here.`);
   if (r.grad.plan.over) tips.push('Dublin High counts at most 40 credits from outside, and 20 in one subject. The rest is left out here.');
-  if (state.list.some(e => e.from && !e.cr && e.when !== 'ms' && e.course !== UNSURE)) tips.push('Ask your counselor if your outside classes can go on your Dublin High transcript. Until then they count for UC and CSU only.');
+  if (state.list.some(e => e.from && e.from !== 'old' && !e.cr && e.when !== 'ms' && e.course !== UNSURE)) tips.push('Ask your counselor if your outside classes can go on your Dublin High transcript. Until then they count for UC and CSU only.');
   if (!fix.length && !plan.length && state.list.length) tips.push('Nothing is missing in what you entered. Ask your counselor if they see the same thing.');
   return { fix, plan, tips };
 }
@@ -439,7 +441,7 @@ function summary(r) {
   if (m.fix.length) L.push('', 'To fix:', ...m.fix.map(f => `- ${f.text} ${f.tip}`));
   if (m.plan.length) L.push('', 'To plan:', ...m.plan.map(p => `- ${p.name}, ${p.need}: ${p.idea}`));
   if (m.tips.length) L.push('', ...m.tips);
-  L.push('', 'Classes:'); for (const [k, label] of WHENS) for (const [e] of rows(x => x.when === k)) L.push(`- ${label}: ${nameOf(e)}${e.as ? ` (counted as ${kindName(e.course)})` : ''} ${marks(e) || '(no grade yet)'}${e.from ? `, ${WHERE[e.from][0].toLowerCase()}, ${e.cr ? e.cr + ' credits approved' : 'credit not approved yet'}` : ''}`);
+  L.push('', 'Classes:'); for (const [k, label] of WHENS) for (const [e] of rows(x => x.when === k)) L.push(`- ${label}: ${nameOf(e)}${e.as ? ` (counted as ${kindName(e.course)})` : ''} ${marks(e) || '(no grade yet)'}${e.from ? `, ${e.from === 'old' ? 'old high school' : `${WHERE[e.from][0].toLowerCase()}, ${e.cr ? e.cr + ' credits approved' : 'credit not approved yet'}`}` : ''}`);
   return L.join('\n');
 }
 
@@ -468,7 +470,7 @@ $('step').addEventListener('click', e => {
   else if (e.target.id === 'addout') { draft = {}; redrawOut('q'); }
   else if (e.target.id === 'cancelout') { draft = null; redrawOut('addout'); }
   else if (e.target.id === 'other-class') { draft = {}; redrawOut('q'); }
-  else if (e.target.id === 'saveout') { if (!ready()) return; state.list.push({ course: draft.course, when: draft.when, s1: '', s2: '', ...(draft.as ? { as: draft.as } : {}), ...(draft.from ? { from: draft.from, cr: 0 } : {}) }); toast(`Added ${draft.as || draft.course}. Now fill in the grade.`); draft = null; save(); sound('tick'); hop($('mini').firstChild); redrawOut('addout'); }
+  else if (e.target.id === 'saveout') { if (!ready()) return; state.list.push({ course: draft.course, when: draft.when, s1: '', s2: '', ...(draft.as ? { as: draft.as } : {}), ...(draft.from === 'old' ? { from: 'old' } : draft.from ? { from: draft.from, cr: 0 } : {}) }); toast(`Added ${draft.as || draft.course}. Now fill in the grade.`); draft = null; save(); sound('tick'); hop($('mini').firstChild); redrawOut('addout'); }
   else if (e.target.closest('[data-drop]')) { const i = +e.target.closest('[data-drop]').dataset.drop, [gone] = state.list.splice(i, 1); save(); redrawOut('addout'); toast(`Took off ${nameOf(gone)}.`, () => { state.list.splice(i, 0, gone); save(); redrawOut('addout'); }); }
   else if (e.target.closest('[data-own]')) { const as = clean(e.target.closest('[data-own]').dataset.own); if (!as) return; draft = { as }; if (state.step === 'out') redrawOut('kind'); else { go('out'); $('kind').focus({ preventScroll: true }); } }
   else if (e.target.id === 'agree') { draft.course = e.target.dataset.kindis; redrawOut('kind'); }
