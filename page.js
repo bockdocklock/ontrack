@@ -76,13 +76,15 @@ const esc = s => String(s).replace(/[&<>"'`]/g, c => `&#${c.charCodeAt(0)};`);
 const nameOf = e => e.as || e.course;
 
 // ---------- what the student entered ----------
+const FILES = ['file', 'check'], ALONE = ['welcome', 'result', ...FILES]; // reading a transcript, and checking what was read
+let got = null, cameFrom = ''; // what was read from a file, until the student says it is right
 let state = load(), own = null, unsaved = false, editing = false, shown = { lap: 0, n: [0, 0, 0] };
 function load() {
   try { // keep only what this version understands
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && Array.isArray(s.list)) {
       const list = s.list.slice(0, 200).filter(e => e && COURSES[e.course] && e.when in ORDER).map(e => {
-        const c = COURSES[e.course], out = { course: e.course, when: e.when, s1: e.s1 in POINTS || c.sport && e.s1 === 'P' ? e.s1 : '', s2: e.s2 in POINTS ? e.s2 : '' };
+        const c = COURSES[e.course], out = { course: e.course, when: e.when, s1: e.s1 in POINTS || e.s1 === 'P' ? e.s1 : '', s2: e.s2 in POINTS || e.s2 === 'P' && !c.sport ? e.s2 : '' };
         if (clean(e.as)) out.as = clean(e.as);
         return e.from === 'old' ? { ...out, from: 'old' } : ['hs', 'college'].includes(e.from) ? { ...out, from: e.from, cr: [5, 10].includes(e.cr) ? e.cr : 0 } : out;
       });
@@ -92,7 +94,7 @@ function load() {
   } catch {}
   return { grade: null, sample: false, list: [], step: 'welcome' };
 }
-function save() { if (!state.sample) try { if (!state.grade && !state.list.length) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify({ grade: state.grade, list: state.list, step: editing ? 'result' : state.step })); } catch { unsaved = true; } }
+function save() { if (!state.sample) try { if (!state.grade && !state.list.length) localStorage.removeItem(KEY); else localStorage.setItem(KEY, JSON.stringify({ grade: state.grade, list: state.list, step: editing || FILES.includes(state.step) && state.list.length ? 'result' : FILES.includes(state.step) ? 'grade' : state.step })); } catch { unsaved = true; } }
 function warn() { if (!unsaved || warn.told || state.sample || !state.list.length || $('toast').firstChild) return; warn.told = true; toast('This browser isn\'t saving your classes. Closing the page clears them.', null, 8000); }
 const rows = f => state.list.map((e, i) => [e, i]).filter(([e]) => f(e));
 const summer = w => /^s\d/.test(w), isOut = e => e.from || summer(e.when);
@@ -109,8 +111,9 @@ function path() { // every screen for this student, in order. "9" picks classes,
 let at = 0, comeBack = null; // the place in the browser's history, and the year to return to after adding an outside class from it
 const yearOf = step => step.replace(/g$/, '');
 function go(step, dir = 'fwd', quiet) { // quiet: redraw only, for the browser's Back button or a change made in another tab
-  const p = path();
-  if (!editing && !['welcome', 'result'].includes(step) && !p.includes(step)) step = p.includes(yearOf(step)) ? yearOf(step) : 'grade';
+  const p = path(); if (step === 'check' && !got) step = 'file';
+  if (FILES.includes(step)) editing = false; if (step === 'file' && !FILES.includes(state.step)) cameFrom = state.step;
+  if (!editing && !ALONE.includes(step) && !p.includes(step)) step = p.includes(yearOf(step)) ? yearOf(step) : 'grade';
   if (step.endsWith('g') && !inYear(yearOf(step)).length) step = yearOf(step); // nothing left to grade
   let kept = '';
   if (state.step === 'out' && step !== 'out') { comeBack = null; if (draft) { if (ready()) { kept = `Added ${pending()}.`; keepDraft(); } else if (pending()) kept = `${pending()} isn't added yet. Finish it with your summer and outside classes.`; else draft = null; } }
@@ -120,7 +123,7 @@ function go(step, dir = 'fwd', quiet) { // quiet: redraw only, for the browser's
   $('toast').innerHTML = '';
   LOOK.view?.(step);
   let title;
-  if (step === 'welcome') title = document.querySelector('#welcome h1');
+  if (step === 'welcome') { $('begin').textContent = state.list.length ? 'See my result' : 'Enter classes by hand'; title = document.querySelector('#welcome h1'); }
   else if (step === 'result') { drawResult(true); title = $('verdict'); }
   else { drawStep(dir); title = $('step').querySelector('h1'); }
   if (quiet === 'tab') return;
@@ -128,14 +131,15 @@ function go(step, dir = 'fwd', quiet) { // quiet: redraw only, for the browser's
   title?.focus({ preventScroll: true }); if (kept) toast(kept, null, 5000); warn();
 }
 function nextStep() {
-  const s = state.step, w = yearOf(s);
+  const s = state.step, w = yearOf(s); if (FILES.includes(s)) return 'result';
   if (s === 'out') return comeBack || 'result';
   if (s === w && inYear(w).length) return w + 'g';
   if (editing) return 'result';
   const p = path(); return p[p.indexOf(s) + 1] || 'result';
 }
 function prevStep() {
-  const s = state.step;
+  const s = state.step; if (s === 'check') return 'file';
+  if (s === 'file') return cameFrom && (cameFrom !== 'result' || state.list.length) ? cameFrom : state.list.length ? 'result' : 'welcome';
   if (editing) return s.endsWith('g') ? yearOf(s) : 'result';
   if (s === 'out' && comeBack) return comeBack;
   const p = path(); return p[p.indexOf(s) - 1] || 'welcome';
@@ -145,17 +149,19 @@ const stops = () => [...new Set([...path().map(yearOf), ...(editing ? [yearOf(st
 
 // ---------- one question at a time ----------
 function drawStep(dir) {
-  const s = state.step, w = yearOf(s), box = $('step');
-  const p = path(), at = editing ? 1 : p.indexOf(s) / p.length, all = stops();
-  $('steps').hidden = !state.grade;
+  const s = state.step, w = yearOf(s), box = $('step'), file = FILES.includes(s);
+  const p = path(), at = editing ? 1 : file ? (s === 'check' ? .6 : .1) : p.indexOf(s) / p.length, all = stops();
+  $('steps').hidden = !state.grade || file;
   drawTabs(all, w);
   $('where').textContent = `Step ${all.indexOf(w) + 1} of ${all.length}`;
   if (!$('mini').firstChild) $('mini').innerHTML = ART.runner;
   $('mini').style.setProperty('--p', at); $('mini').setAttribute('aria-valuenow', Math.round(at * 100));
   jog($('mini').firstChild, 550);
-  $('act').hidden = s === 'grade'; $('where').hidden = !state.grade;
-  if (s === 'grade') {
-    box.innerHTML = `<h1 tabindex="-1">What grade are you in?</h1><div class="tiles">${[9, 10, 11, 12].map(g => `<button class="tile" data-grade="${g}" aria-pressed="${state.grade === g}">${g}<span>${['Freshman', 'Sophomore', 'Junior', 'Senior'][g - 9]}</span></button>`).join('')}</div>`;
+  $('act').hidden = s === 'grade' || s === 'file'; $('where').hidden = !state.grade || file;
+  if (s === 'file') drawFile();
+  else if (s === 'check') drawCheck();
+  else if (s === 'grade') {
+    box.innerHTML = `<h1 tabindex="-1">What grade are you in?</h1><div class="tiles">${[9, 10, 11, 12].map(g => `<button class="tile" data-grade="${g}" aria-pressed="${state.grade === g}">${g}<span>${['Freshman', 'Sophomore', 'Junior', 'Senior'][g - 9]}</span></button>`).join('')}</div>${editing ? '' : '<p class="orline"><span>Have your transcript as a PDF?</span> <button class="line" id="tofile">Fill it in from my transcript</button></p>'}`;
   } else if (s === 'out') { drawOut();
   } else if (s === w) {
     const now = +w === state.grade, usual = usualFor(w);
@@ -174,6 +180,8 @@ function drawTabs(all = stops(), w = yearOf(state.step)) {
   $('steps').innerHTML = all.map(k => { const n = k === 'grade' ? 0 : inYear(k).length, name = { grade: 'Grade', ms: 'Middle', out: 'Summer, outside' }[k] || LABEL[k].replace(' grade', ''); return `<li><button data-go="${k}" ${k === w ? 'aria-current="step"' : ''}>${name}${n ? ` <b>${n}<span class="vh"> added</span></b>` : ''}</button></li>`; }).join('');
 }
 function nameNext() {
+  if (FILES.includes(state.step)) { const n = got?.list.length || 0; $('count').textContent = ''; $('next').textContent = n === 1 ? 'Use this class' : `Use these ${n} classes`; $('next').disabled = !n; return; }
+  $('next').disabled = false;
   if (state.step !== 'grade') drawTabs(); // the counts in the row on top
   const k = inYear(yearOf(state.step)).length; $('count').textContent = state.step.endsWith('g') || state.step === 'out' || !k ? '' : k === 1 ? '1 class' : k + ' classes';
   const n = nextStep(), w = yearOf(state.step), none = !inYear(w).length;
@@ -193,7 +201,7 @@ function drawChips(fresh) {
     const n = mine.filter(x => x === c).length;
     return `<button class="chip${c === fresh ? ' new' : ''}" data-c="${c}" aria-pressed="${n > 0}">${c}${n > 1 ? ` (${n} times)` : ''}</button>`; }).join('')}</div></div>`).join('');
 }
-const semRow = (e, i, h, label) => `<fieldset class="sem"><legend class="vh">${esc(nameOf(e))}, ${label === 'Grade' ? 'grade' : label.replace('Sem', 'semester') + ' grade'}</legend><span aria-hidden="true">${label}</span>${['A', 'B', 'C', 'D', 'F'].map(g => `<label><input type="radio" name="r${i}s${h}" data-i="${i}" data-s="s${h}" value="${g}" ${e['s' + h] === g ? 'checked' : ''}><i>${g}</i></label>`).join('')}</fieldset>`;
+const semRow = (e, i, h, label) => `<fieldset class="sem"><legend class="vh">${esc(nameOf(e))}, ${label === 'Grade' ? 'grade' : label.replace('Sem', 'semester') + ' grade'}</legend><span aria-hidden="true">${label}</span>${['A', 'B', 'C', 'D', 'F', ...(e['s' + h] === 'P' ? ['P'] : [])].map(g => `<label><input type="radio" name="r${i}s${h}" data-i="${i}" data-s="s${h}" value="${g}" ${e['s' + h] === g ? 'checked' : ''}><i>${g}</i></label>`).join('')}</fieldset>`;
 function marksFor(e, i) {
   const c = COURSES[e.course];
   if (c.sport) return `<label class="tick"><input type="checkbox" data-i="${i}" data-s="s1" value="P" ${e.s1 === 'P' ? 'checked' : ''}> Finished, and the PE exemption was approved<span class="vh">, ${esc(nameOf(e))}</span></label>`;
@@ -320,6 +328,115 @@ function drop(course) {
   const copies = () => state.list.filter(e => e.course === course && e.when === yearOf(state.step) && !e.from).length, before = copies(), [gone] = state.list.splice(i, 1); refresh(course);
   if (gone.s1 || gone.s2) toast(`Took off ${course}${COURSES[course].sport ? '' : ' and its grades'}.`, () => { const again = copies() < before ? -1 : state.list.findIndex(e => e.course === course && e.when === gone.when && !e.from && !e.s1 && !e.s2); if (again < 0) state.list.splice(i, 0, gone); else state.list[again] = gone; refresh(course); });
 }
+
+// ---------- reading a transcript ----------
+// The PDF is opened here in the browser. Nothing in this page can send it anywhere (see the rules in index.html).
+const bag = () => state.step === 'check' && got ? got.list : state.list, READ = 'on-track-read';
+function stashRead() { try { if (got) sessionStorage.setItem(READ, JSON.stringify(got)); else sessionStorage.removeItem(READ); } catch {} }
+function unstashRead() { // the same care as with saved classes: keep only what this version understands
+  try { const d = JSON.parse(sessionStorage.getItem(READ)); if (!d || !Array.isArray(d.list)) return;
+    const mark = (c, v) => v in POINTS || v === 'P' ? v : '';
+    got = { kind: d.kind === 'report' ? 'report' : 'transcript', grade: [9, 10, 11, 12].includes(d.grade) ? d.grade : 9, total: +d.total || 0, both: !!d.both, dropped: (Array.isArray(d.dropped) ? d.dropped : []).map(clean).filter(Boolean).slice(0, 30), tentative: !!d.tentative, soft: !!d.soft, keep: !!d.keep, skipped: (Array.isArray(d.skipped) ? d.skipped : []).map(clean).filter(Boolean).slice(0, 30),
+      list: d.list.slice(0, 200).filter(e => e && COURSES[e.course] && e.when in ORDER).map(e => { const c = COURSES[e.course]; return { course: e.course, when: e.when, s1: mark(c, e.s1), s2: mark({}, e.s2), title: clean(e.title) || e.course, check: !!e.check, open: !!e.open, ...(clean(e.as) ? { as: clean(e.as) } : {}), ...(['hs', 'college'].includes(e.from) ? { from: e.from, cr: [5, 10].includes(e.cr) ? e.cr : 0 } : e.from === 'old' ? { from: 'old' } : {}), ...(e.soft ? { soft: { s1: mark({}, e.soft.s1), s2: mark({}, e.soft.s2) } } : {}), ...(e.guess ? { guess: { s1: mark({}, e.guess.s1), s2: mark({}, e.guess.s2) } } : {}) }; }) };
+  } catch {}
+}
+const WHY = {
+  picture: 'is a picture. This site can only read the PDF from Infinite Campus, not photos or screenshots.', scan: 'is a scan or a photo inside a PDF, so there is no text to read. Download the PDF straight from Infinite Campus.', kind: 'isn\'t a PDF. Download your transcript from Infinite Campus as a PDF.', locked: 'is locked with a password. Download a new copy from Infinite Campus.',
+  broken: 'couldn\'t be opened. It may be damaged or not finished downloading. Try downloading it again.', big: 'is too big to be a transcript.', other: 'doesn\'t look like a Dublin High transcript or report card.', load: 'couldn\'t be read, because the reader didn\'t load. Check your internet and try again.', old: 'can\'t be read by this browser. Update it, or try another browser or a computer.',
+};
+const bytesOf = f => f.arrayBuffer ? f.arrayBuffer() : new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsArrayBuffer(f); });
+async function pdfPages(file) { // the words on every page and where they stand
+  if (file.size > 2e7) throw 'big'; if (/^image\//.test(file.type) || /\.(png|jpe?g|heic|webp|gif)$/i.test(file.name)) throw 'picture';
+  let data; try { data = new Uint8Array(await bytesOf(file)); } catch { throw 'broken'; }
+  if (!String.fromCharCode(...data.subarray(0, 1024)).includes('%PDF')) throw 'kind';
+  let lib; try { Promise.withResolvers ??= function () { let resolve, reject; const promise = new this((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }; // browsers from before 2024
+    lib = window.pdfjsLib || await import('./pdf.min.js'); if (!window.pdfjsLib) lib.GlobalWorkerOptions.workerSrc = new URL('pdf.start.js', document.baseURI).href; } catch { throw 'load'; }
+  let task, doc; try { task = lib.getDocument({ data, verbosity: 0 }); doc = await task.promise; } catch (e) { throw e?.name === 'PasswordException' ? 'locked' : /worker|fetch|import/i.test(e?.message || '') ? 'load' : /^(TypeError|ReferenceError|SyntaxError)$/.test(e?.name) ? 'old' : 'broken'; }
+  try { const pages = []; for (let n = 1; n <= Math.min(doc.numPages, 12); n++) { const p = await doc.getPage(n), t = await p.getTextContent(); pages.push({ width: p.view[2] - p.view[0], items: t.items.filter(i => i.str?.trim()).map(i => ({ x: i.transform[4] - p.view[0], y: i.transform[5], w: i.width, s: i.str })) }); }
+    if (pages.reduce((a, p) => a + p.items.length, 0) < 5) throw 'scan'; return pages; } catch (e) { throw typeof e === 'string' ? e : /^(TypeError|ReferenceError)$/.test(e?.name) ? 'old' : 'broken'; } finally { task.destroy?.(); }
+}
+async function takeFiles(files) {
+  files = [...files].slice(0, 6); if (!files.length) return; const me = takeFiles.last = {}, box = $('step').querySelector('.dropbox'); box?.classList.add('busy'); say('Reading your file…');
+  const pages = [], bad = [];
+  for (const f of files) try { const p = await pdfPages(f); if (TRANSCRIPT.build([p]).list.length) pages.push(p); else throw 'other'; } catch (e) { bad.push(`"${clean(f.name) || 'This file'}" ${WHY[e] || WHY.broken}`); }
+  if (takeFiles.last !== me) return; box?.classList.remove('busy'); if (state.step !== 'file') return; // a newer file, or they moved on
+  if (!pages.length) { const i = $('pdf'); if (i) i.value = ''; return say(bad.join(' '), true); }
+  got = TRANSCRIPT.build(pages); got.list.forEach(e => { if (e.as) e.as = clean(e.as); e.title = clean(e.title) || e.course; }); got.keep = got.kind === 'report'; stashRead(); sound('finish'); go('check'); if (bad.length) toast(bad.join(' '), null, 9000);
+}
+function say(text, bad) { const n = $('filemsg'); if (!n) return; n.className = 'note' + (bad ? ' bad' : ''); n.textContent = text; if (bad) { const p = document.createElement('p'); p.innerHTML = '<button class="line" data-hand>Enter my classes by hand instead</button>'; n.append(p); sound('stop'); n.scrollIntoView?.({ block: 'nearest' }); } }
+// Small drawings for the how-to. Made here, so they show the idea and not a copy of the real screens.
+const shot = inner => `<svg viewBox="0 0 320 168" aria-hidden="true"><rect x="18" y="14" width="284" height="154" rx="12" fill="#fff" stroke="#12233f" stroke-width="2.500"/><path d="M18 36h284" stroke="#12233f" stroke-width="2"/><g fill="#9fb0c8"><circle cx="32" cy="25" r="4"/><circle cx="45" cy="25" r="4"/><circle cx="58" cy="25" r="4"/></g>${inner}</svg>`, bar = (x, y, w, c = '#dfe7f4') => `<rect x="${x}" y="${y}" width="${w}" height="10" rx="5" fill="${c}"/>`;
+const HAND = (x, y) => `<path d="M${x} ${y}l0 22 6-5 5 11 6-3-5-10 8-1Z" fill="#fff" stroke="#12233f" stroke-width="2.500" stroke-linejoin="round"/>`;
+const PICS = [
+  shot(`<text x="160" y="66" font-size="16" text-anchor="middle">Infinite Campus</text><rect x="92" y="78" width="136" height="20" rx="6" fill="#f2f6fc" stroke="#9fb0c8"/><rect x="92" y="104" width="136" height="20" rx="6" fill="#f2f6fc" stroke="#9fb0c8"/><rect x="92" y="132" width="136" height="24" rx="8" fill="#ffc928"/><text x="160" y="149" font-size="14" text-anchor="middle">Log in</text>${HAND(214, 142)}`),
+  shot(`<rect x="19" y="37" width="104" height="130" fill="#eef3fa"/>${bar(32, 50, 62, '#c3cfdf')}${bar(32, 72, 50, '#c3cfdf')}<rect x="24" y="90" width="94" height="26" rx="8" fill="#ffc928"/><text x="34" y="108" font-size="14">Documents</text>${bar(32, 126, 66, '#c3cfdf')}${bar(32, 146, 44, '#c3cfdf')}${bar(142, 54, 90)}${bar(142, 76, 140)}${bar(142, 98, 120)}${HAND(104, 104)}`),
+  shot(`<text x="36" y="62" font-size="15">Documents</text><rect x="32" y="74" width="256" height="28" rx="8" fill="#ffc928"/><text x="44" y="93" font-size="14">Transcript</text><rect x="32" y="108" width="256" height="24" rx="8" fill="#eef3fa"/><text x="44" y="125" font-size="13">Report card</text><rect x="32" y="138" width="256" height="24" rx="8" fill="#eef3fa"/>${bar(44, 145, 70, '#c3cfdf')}${HAND(240, 88)}`),
+  shot(`<rect x="19" y="37" width="282" height="26" fill="#12233f"/><g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"><path d="M272 42v10m-5-4 5 5 5-5M265 58h14"/></g><circle cx="272" cy="50" r="19" fill="none" stroke="#ffc928" stroke-width="4"/><rect x="96" y="72" width="128" height="96" fill="#fff" stroke="#9fb0c8" stroke-width="2"/>${bar(108, 84, 64, '#9fb0c8')}${[0, 1, 2, 3].map(i => bar(108, 104 + i * 15, 74) + bar(196, 104 + i * 15, 14, '#ffc928')).join('')}`),
+];
+const ICLINK = text => `<a target="_blank" rel="noopener noreferrer" href="https://icampus.dublinusd.org/campus/portal/dublin.jsp">${text}<span class="vh"> (opens in a new tab)</span></a>`; // from Dublin High's own student help page
+function drawFile() {
+  $('step').innerHTML = `<h1 tabindex="-1">Fill in your classes from your transcript</h1><p class="soft">Choose the PDF from Infinite Campus. You check everything before it counts.</p>
+    <label class="dropbox"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 6h26l12 12v40H14Z" fill="#fff" stroke="#12233f" stroke-width="3" stroke-linejoin="round"/><path d="M40 6v12h12" fill="#dfe7f4" stroke="#12233f" stroke-width="3" stroke-linejoin="round"/><path d="M22 28h14M22 37h14M22 46h14" stroke="#9fb0c8" stroke-width="3.500" stroke-linecap="round"/><g fill="#ffc928"><circle cx="44" cy="28" r="3"/><circle cx="44" cy="37" r="3"/><circle cx="44" cy="46" r="3"/></g></svg>
+      <span class="go">Choose my PDF</span><span class="small soft">or drop it here. You can pick your transcript and your report card together.</span><input type="file" id="pdf" accept=".pdf,application/pdf" multiple aria-label="Choose your transcript or report card, as a PDF"></label>
+    <div id="filemsg" class="note" role="alert"></div>
+    <p class="small soft">The file is read here in your browser and isn't sent anywhere. Your name, ID and birthday are not saved.</p>
+    <p class="orline"><span>Can't get the PDF?</span> <button class="line" data-hand>Enter my classes by hand</button></p>
+    <section class="how"><h2>How to get your transcript</h2><p>${ICLINK('Open Infinite Campus').replace('<a ', '<a class="golink" ')} <span class="small soft">It opens in a new tab, so this page stays here. Check that the address starts with icampus.dublinusd.org before you log in.</span></p><ol>${[`<b>Log in to Infinite Campus.</b> ${ICLINK('Open the Dublin login page')} and pick <b>Campus Student</b>, or Campus Parent for a parent account.`, '<b>Open the menu</b> and press <b>Documents</b>.', '<b>Press your transcript.</b> It has every year. A report card only has this year.', '<b>Download the PDF.</b> Then come back here and choose it.'].map((t, i) => `<li>${PICS[i]}<p>${t}</p></li>`).join('')}</ol>
+      <details><summary>On a phone</summary><ul><li>Open the Campus Student app, or Infinite Campus in your browser, and go to <b>Documents</b> the same way.</li><li>When the PDF is open, press share or download, and save it to your phone. On an iPhone, pick <b>Save to Files</b>.</li><li>Come back here, press <b>Choose my PDF</b> and pick it from your files.</li><li>If the app won't save it, do it on a computer or enter your classes by hand.</li></ul></details>
+      <details><summary>No transcript under Documents?</summary><ul><li>Pick the right school year if there is a menu for it.</li><li>A report card works too, for this year's classes. Add the older ones by hand.</li><li>Your counselor can give you a transcript. If it's on paper, enter your classes by hand.</li></ul></details>
+      <details><summary>What can and can't be read</summary><ul><li><b>Works:</b> the transcript and the report card that Infinite Campus makes for Dublin High, as PDFs.</li><li><b>Doesn't work:</b> photos, screenshots, scans of paper, and most transcripts from other schools.</li></ul></details></section>`;
+}
+const gradesOf = e => { const c = COURSES[e.course]; if (c.sport) return e.s1 === 'P' ? 'PE exemption' : '<i>sport</i>'; const l = c.semester || e.from === 'college' ? [e.s1] : [e.s1, e.s2]; return l.some(Boolean) ? l.map(g => g || '<i aria-label="no grade">·</i>').join(' ') : '<i>no grade yet</i>'; };
+const allOptions = now => { const by = {}; for (const c of Object.values(COURSES)) if (c.name !== UNSURE) (by[/^(Other|Another) /.test(c.name) ? 'Not on this list' : c.group] ??= []).push(c.name); return Object.entries(by).sort((a, b) => (a[0] === 'Not on this list') - (b[0] === 'Not on this list')).map(([g, l]) => `<optgroup label="${GROUPS[g] || g}">${l.map(n => `<option value="${n}" ${n === now ? 'selected' : ''}>${kindName(n)}</option>`).join('')}</optgroup>`).join(''); };
+function readRow(e, i) {
+  const known = kindName(e.course), far = TRANSCRIPT.words(e.title).join() !== TRANSCRIPT.words(e.course).join(), where = e.from ? `${WHERE[e.from][0]}. ` : '';
+  if (!e.open) return `<div class="rd${e.check ? ' look' : ''}"><b>${esc(known)}${far || where ? `<small>${where}${far ? `Your file says "${esc(e.title)}"` : ''}</small>` : ''}${e.check ? '<small>Is this the right class?</small>' : ''}</b><span class="g">${gradesOf(e)}</span><button class="plain" data-fix="${i}">Change<span class="vh"> ${esc(known)}</span></button></div>`;
+  return `<div class="rd open${e.check ? ' look' : ''}"><b>${esc(known)}<small>${where}Your file says "${esc(e.title)}"</small></b><button class="plain" data-fix="${i}">Done<span class="vh"> with ${esc(known)}</span></button>
+    <label class="field wide"><span>Class<span class="vh"> for ${esc(e.title)}</span></span><select data-i="${i}" data-rcourse>${allOptions(e.course)}</select></label><label class="field wide"><span>When<span class="vh">, ${esc(e.title)}</span></span><select data-i="${i}" data-rwhen>${WHENS.map(([k, t]) => `<option value="${k}" ${k === e.when ? 'selected' : ''}>${t}</option>`).join('')}</select></label><div class="wide">${marksFor(e, i)}</div><button class="plain left wide" data-rdrop="${i}">Take this class off<span class="vh">, ${esc(e.title)}</span></button></div>`;
+}
+function drawCheck() {
+  const l = got.list.map((e, i) => [e, i]), look = l.filter(([e]) => e.check), rest = l.filter(([e]) => !e.check), n = l.length, mine = state.sample ? 0 : state.list.length;
+  const real = got.list.map(e => ({ ...e, s1: e.guess?.s1 && e.guess.s1 === e.s1 ? '' : e.s1, s2: e.guess?.s2 && e.guess.s2 === e.s2 ? '' : e.s2 })), count = got.total && n ? check(real, got.grade, COURSES).grad.now.total : 0; // what this site makes of it, not just what the paper says
+  const sum = !n ? '' : got.kind !== 'transcript' ? 'A report card only has one school year. Choose your transcript and report card together, or enter the other years by hand.' : !got.total ? '' : Math.abs(got.total - count) < .1 || got.both && count > got.total ? `These classes come to ${count} finished diploma credits${count === got.total ? ', the same as on your transcript' : ''}.` : `Your transcript says ${got.total} credits, but this site counts ${count} from these classes. Check each year for a class that is ${count < got.total ? 'missing or wrong' : 'in here twice'}.`;
+  $('step').innerHTML = `<h1 tabindex="-1">${n ? `Found ${n} class${n === 1 ? '' : 'es'}. Is this right?` : 'No classes left.'}</h1><p class="soft">${sum} Nothing counts until you press the button below.</p>
+    <label class="field">Your grade level now<select id="rgrade">${[9, 10, 11, 12].map(g => `<option value="${g}" ${g === got.grade ? 'selected' : ''}>${LABEL[g]}</option>`).join('')}</select></label>
+    ${got.tentative ? `<div class="note"><p>Some grades in your file are progress or quarter grades. They aren't final, so they are left out.</p><label class="tick"><input type="checkbox" id="soft" ${got.soft ? 'checked' : ''}> Use them for now, as a guess</label></div>` : ''}
+    ${mine ? `<fieldset class="pickone"><legend>You already have ${mine} class${mine === 1 ? '' : 'es'} here</legend>${[[0, 'Replace them', 'Start over with what is in this file.'], [1, 'Keep them', 'Add this file to them. The same class in the same year gets the new grades.']].map(([v, a, b]) => `<label><input type="radio" name="keep" value="${v}" ${+got.keep === v ? 'checked' : ''}><span><b>${a}</b><small>${b}</small></span></label>`).join('')}</fieldset>` : ''}
+    ${look.length ? `<section class="years"><h2>Look at ${look.length === 1 ? 'this one' : `these ${look.length}`} first</h2>${look.map(([e, i]) => readRow(e, i)).join('')}</section>` : ''}
+    ${WHENS.map(([k, t]) => [t, rest.filter(([e]) => e.when === k)]).filter(([, r]) => r.length).map(([t, r]) => `<section class="years"><h2>${t}</h2>${r.map(([e, i]) => readRow(e, i)).join('')}</section>`).join('')}
+    ${got.skipped.length ? `<p class="small soft">Left out, because only math and languages count from middle school: ${esc(got.skipped.join(', '))}.</p>` : ''}
+    ${got.dropped.length ? `<p class="small soft">Left out, because they have no grade and no credits: ${esc(got.dropped.join(', '))}.</p>` : ''}
+    <p class="orline"><button class="plain" data-refile>Choose another file</button></p>`;
+}
+const redrawRead = sel => { stashRead(); drawCheck(); nameNext(); ($('step').querySelector(sel) || $('step').querySelector('h1')).focus({ preventScroll: true }); };
+function clickRead(t) {
+  if (t.closest('[data-hand]')) { go(state.list.length && state.grade ? 'result' : 'grade'); return true; }
+  if (t.closest('[data-refile]')) { go('file', 'back'); return true; }
+  const f = t.closest('[data-fix]'), d = t.closest('[data-rdrop]');
+  if (f) { const e = got.list[f.dataset.fix]; e.open = !e.open; if (!e.open) e.check = false; redrawRead(`[data-fix="${f.dataset.fix}"]`); return true; }
+  if (d) { const i = +d.dataset.rdrop, [gone] = got.list.splice(i, 1), from = got; redrawRead('h1'); toast(`Took off ${kindName(gone.course)}.`, () => { if (got !== from) return; got.list.splice(i, 0, gone); redrawRead(`[data-fix="${i}"]`); }); return true; }
+  return false;
+}
+function changeRead(t, x) {
+  if (t.id === 'pdf') { takeFiles(t.files); return true; }
+  if (t.id === 'rgrade') { got.grade = +t.value; stashRead(); return true; }
+  if (t.id === 'soft') { got.soft = t.checked; for (const e of got.list) if (e.soft) { for (const k of ['s1', 's2']) if (t.checked) { if (!e[k] && e.soft[k] && !COURSES[e.course].sport) { e[k] = e.soft[k]; (e.guess ??= {})[k] = e[k]; } } else if (e.guess?.[k] && e.guess[k] === e[k]) e[k] = ''; if (!t.checked) delete e.guess; } redrawRead('#soft'); return true; }
+  if (t.name === 'keep') { got.keep = t.value === '1'; stashRead(); return true; }
+  if (t.dataset.rcourse !== undefined) { if (!COURSES[t.value]) return true; const was = COURSES[x.course], now = COURSES[t.value]; x.course = t.value; x.check = false; if (was.sport !== now.sport) x.s1 = x.s2 = ''; if (now.semester && !x.s1 && x.s2) { x.s1 = x.s2; x.s2 = ''; } if (!x.from) { if (/^(Other|Another) /.test(t.value)) x.as = x.title; else delete x.as; } redrawRead(`[data-rcourse][data-i="${t.dataset.i}"]`); return true; }
+  if (t.dataset.rwhen !== undefined) { if (t.value in ORDER) x.when = t.value; redrawRead(`[data-rwhen][data-i="${t.dataset.i}"]`); return true; }
+  return false;
+}
+function useRead() {
+  const before = structuredClone(state), form = draft, read = got, out = got.list.map(e => ({ course: e.course, when: e.when, s1: e.s1, s2: e.s2, ...(e.as ? { as: e.as } : {}), ...(e.from ? { from: e.from, ...(e.from === 'old' ? {} : { cr: e.cr || 0 }) } : {}) }));
+  if (!out.length) return; const keep = got.keep && !state.sample && state.list.length, mine = keep ? [...state.list] : [];
+  if (keep) for (const e of out) { const at = mine.findIndex(o => o && o.course === e.course && o.when === e.when && (o.from || '') === (e.from || '') && (o.as || '') === (e.as || '')); if (at < 0) state.list.push(e); else { for (const k of ['s1', 's2']) if (e[k]) state.list[at][k] = e[k]; mine[at] = null; } } // each old class is matched once
+  else { state.list = out; draft = null; }
+  state.grade = got.grade; state.sample = false; own = null; editing = false; comeBack = got = null; stashRead(); stash(); warn.told = true; go('result'); save();
+  toast(`Filled in ${out.length} class${out.length === 1 ? '' : 'es'}.${unsaved ? ' This browser isn\'t saving them, so closing the page clears them.' : ''}`, () => { state = before; draft = form; got = read; stash(); stashRead(); go(before.list.length ? 'result' : 'check'); save(); }, unsaved ? 12000 : 8000);
+}
+for (const kind of ['dragover', 'drop']) document.addEventListener(kind, e => { if (state.step !== 'file' || !e.dataTransfer) return; e.preventDefault(); $('step').querySelector('.dropbox')?.classList.toggle('over', kind === 'dragover'); if (kind === 'drop') takeFiles(e.dataTransfer.files); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('step').querySelector('.dropbox')?.classList.remove('over'); });
+for (const kind of ['click', 'change', 'keydown']) $('step').addEventListener(kind, () => { if (state.step === 'check') setTimeout(stashRead); });
 
 // ---------- the result ----------
 const years = (y, more = '') => y === .5 ? `1 ${more}semester` : y === 1 ? `1 ${more}year` : `${y} ${more}years`;
@@ -508,12 +625,14 @@ function stash() { try { if (draft && pending()) sessionStorage.setItem(FORM, JS
 function unstash() { try { const d = JSON.parse(sessionStorage.getItem(FORM)); if (!d || typeof d !== 'object') return; const out = {}; if (COURSES[d.course] && !COURSES[d.course].sport) out.course = d.course; if (clean(d.as)) out.as = clean(d.as); if (['', 'hs', 'college', 'old'].includes(d.from)) out.from = d.from; if (d.when in ORDER) out.when = d.when; if (clean(d.q)) out.q = clean(d.q); if (out.course || out.as || out.q) draft = out; } catch {} }
 const yearStep = x => typeof x === 'string' && /^(ms|9|10|11|12)$/.test(x) ? x : null;
 for (const kind of ['click', 'change', 'input']) document.addEventListener(kind, stash);
-const fresh = () => { editing = false; draft = comeBack = null; state = { grade: null, sample: false, list: [], step: 'grade' }; };
+const fresh = () => { editing = false; draft = comeBack = got = null; stashRead(); state = { grade: null, sample: false, list: [], step: 'grade' }; };
 $('hero').innerHTML = ART.runner;
-$('begin').addEventListener('click', () => {
-  const to = state.list.length && state.grade ? 'result' : 'grade', el = $('hero'); if (calm() || el.hidden || !el.animate || el.away) return go(to);
+const leave = to => {
+  const el = $('hero'); if (calm() || el.hidden || !el.animate || el.away) return go(to);
   el.away = true; el.animate([{ transform: 'none' }, { transform: 'translateX(-14px)', offset: .2 }, { transform: 'translateX(80vw)' }], { duration: 620, easing: 'ease-in' }); setTimeout(() => { el.away = false; if (state.step === 'welcome' && !state.sample) go(to); }, 560);
-});
+};
+$('begin').addEventListener('click', () => leave(state.list.length && state.grade ? 'result' : 'grade')); $('upload').addEventListener('click', () => leave('file'));
+$('again').addEventListener('click', () => go('file'));
 $('hero').addEventListener('click', () => hop($('hero').firstChild));
 document.querySelectorAll('[data-motion]').forEach(b => b.addEventListener('click', () => {
   const on = calm(); motion(on); try { localStorage.setItem('on-track-motion', on ? 'on' : 'off'); } catch {}
@@ -526,9 +645,12 @@ $('back').addEventListener('click', () => { if (unfinished()) return; const to =
 $('next').addEventListener('click', e => {
   if (e.detail > 1) return; // a double click must not skip a screen
   if (unfinished()) return; if (state.step === 'out' && draft && ready()) return saveOut();
+  if (state.step === 'check') return useRead();
   const to = nextStep(); if (to === 'result') editing = false; go(to); });
 $('step').addEventListener('click', e => {
   const t = e.target.closest('[data-grade]'), c = e.target.closest('[data-c]'), h = e.target.closest('[data-add]');
+  if (FILES.includes(state.step) && clickRead(e.target)) return;
+  if (e.target.id === 'tofile') return go('file');
   if (t) { state.grade = +t.dataset.grade; const done = editing; editing = false; save(); go(done && state.list.length ? 'result' : 'ms'); }
   else if (c) { const name = c.dataset.c; c.getAttribute('aria-pressed') === 'true' ? drop(name) : add(name); const b = [...$('groups').querySelectorAll('[data-c]')].find(x => x.dataset.c === name); (b || $('step').querySelector('h1')).focus({ preventScroll: true }); if (b?.getAttribute('aria-pressed') === 'true') burst(b); }
   else if (e.target.id === 'usual') { for (const n of leftOf(yearOf(state.step))) add(n); e.target.remove(); $('next').focus({ preventScroll: true }); }
@@ -543,10 +665,10 @@ $('step').addEventListener('click', e => {
   else if (h) { const name = h.dataset.add; $('q').value = ''; hits();
     if (inYear(yearOf(state.step)).some(([x]) => x.course === name) && (!COURSES[name].repeatable || COURSES[name].sport)) toast(`${name} is already in.`); else if (add(name) !== false && inYear(yearOf(state.step)).some(([x]) => x.course === name)) toast(`Added ${name}.`);
     $('q').focus(); }
-  else if (e.target.matches('.sem input')) { const s = e.target.dataset, x = state.list[s.i]; if (x[s.s] === e.target.value) { x[s.s] = ''; e.target.checked = false; save(); } }
+  else if (e.target.matches('.sem input')) { const s = e.target.dataset, x = bag()[s.i]; if (x[s.s] === e.target.value) { x[s.s] = ''; e.target.checked = false; save(); } }
 });
 $('step').addEventListener('change', e => {
-  const t = e.target, x = state.list[t.dataset.i];
+  const t = e.target, x = bag()[t.dataset.i]; if (FILES.includes(state.step) && changeRead(t, x)) return;
   if (t.id === 'kind') { draft.course = COURSES[t.value] ? t.value : undefined; if (draft.course) $('agree')?.remove(); formCheck(); return; }
   if (t.dataset.kind !== undefined) { if (!COURSES[t.value]) return; x.course = t.value; save(); // a hidden semester 2 grade stays, in case they switch back
     drawOut(); $('step').querySelector(`[data-kind][data-i="${t.dataset.i}"]`).focus({ preventScroll: true }); return; }
@@ -554,12 +676,12 @@ $('step').addEventListener('change', e => {
   if (t.id === 'outwhen') { draft.when = t.value; formCheck(); return; }
   if (t.dataset.cr !== undefined) { x.cr = +t.value; save(); drawOut(); $('step').querySelector(`[data-cr][data-i="${t.dataset.i}"]`).focus({ preventScroll: true }); return; }
   if (t.matches('.tick input')) { x.s1 = t.checked ? 'P' : ''; save(); if (t.checked) burst(t.parentNode); return; }
-  if (!e.target.matches('.sem input')) return; const s = e.target.dataset; state.list[s.i][s.s] = e.target.value; save(); if (cOrBetter(e.target.value)) burst(e.target.parentNode); });
+  if (!e.target.matches('.sem input')) return; const s = e.target.dataset; bag()[s.i][s.s] = e.target.value; save(); if (cOrBetter(e.target.value)) burst(e.target.parentNode); });
 $('step').addEventListener('input', e => { if (e.target.id !== 'q') return; if (draft) draft.q = e.target.value; hits(); });
 $('step').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; // still putting a Korean or Japanese letter together
   if (e.target.id === 'q' && e.key === 'Enter') { e.preventDefault(); $('hits').querySelector('button')?.click(); }
   if (e.key === ' ' && e.repeat && e.target.matches('.sem input')) return e.preventDefault(); // holding the key is one press
-  if (e.key === ' ' && e.target.checked && e.target.matches('.sem input')) { e.preventDefault(); const s = e.target.dataset; state.list[s.i][s.s] = ''; e.target.checked = false; save(); } // the browser ignores Space on a chosen grade
+  if (e.key === ' ' && e.target.checked && e.target.matches('.sem input')) { e.preventDefault(); const s = e.target.dataset; bag()[s.i][s.s] = ''; e.target.checked = false; save(); } // the browser ignores Space on a chosen grade
   });
 $('ag').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', open); $(b.getAttribute('aria-controls')).hidden = !open; if (open) hop(b.querySelector('.runner')); });
 $('result').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (!b) return; editing = true; go(b.dataset.edit); });
@@ -576,18 +698,19 @@ $('copy').addEventListener('click', async () => {
 // The browser's own Back and Forward move between screens.
 window.addEventListener('popstate', e => {
   const h = e.state; if (!h?.step) return; const dir = (h.n ?? at - 1) < at ? -1 : 1, was = [state.step, editing, state.sample].join(); at = h.n ?? at - 1;
-  const empty = !h.sample && !state.sample && !state.grade && !state.list.length; if (empty && !['welcome', 'grade'].includes(h.step) && state.step === 'welcome') return history.go(dir); // screens from before Start over
+  const empty = !h.sample && !state.sample && !state.grade && !state.list.length; if (empty && !['welcome', 'grade', ...FILES].includes(h.step) && state.step === 'welcome') return history.go(dir); // screens from before Start over
   if (h.sample && !state.sample) { own = structuredClone(state); state = structuredClone(SAMPLE); } else if (!h.sample && state.sample) { state = own || load(); own = null; }
-  editing = !!h.editing && state.list.length > 0; go(h.step === 'result' && !state.list.length && !state.grade || empty && h.step !== 'grade' ? 'welcome' : h.step, 'back', 'back');
+  editing = !!h.editing && state.list.length > 0; go(h.step === 'result' && !state.list.length && !state.grade || empty && !['grade', ...FILES].includes(h.step) ? 'welcome' : h.step, 'back', 'back');
   if (state.step === 'out' && !editing) { comeBack = yearStep(h.comeBack); nameNext(); }
   if (was === [state.step, editing, state.sample].join() && dir < 0 && at > 0) history.go(-1); // the same screen again: keep going
 });
 // The same page open in two tabs: take over what the other one saved.
 window.addEventListener('storage', e => {
   if (e.key !== KEY && e.key !== null) return; if (state.sample) { own = null; const now = load(); if (!now.grade && !now.list.length) draft = comeBack = null; return; }
-  const step = state.step; state = load(); if (!state.grade && !state.list.length) { editing = false; draft = comeBack = null; stash(); } else state.step = step; go(state.step, 'fwd', 'tab');
+  const step = state.step; state = load(); if (!state.grade && !state.list.length) { editing = false; draft = comeBack = null; stash(); } else state.step = step; if (FILES.includes(step)) return; go(state.step, 'fwd', 'tab');
 });
-if (!['welcome', 'result'].includes(state.step) && !path().includes(state.step)) state.step = state.list.length ? 'result' : 'welcome'; // for example, closed while planning a later year
+unstashRead(); try { const h = history.state; if (FILES.includes(h?.step) && !h.sample) state.step = h.step; } catch {} // a refresh in the middle of it
+if (!ALONE.includes(state.step) && !path().includes(state.step)) state.step = state.list.length ? 'result' : 'welcome'; // for example, closed while planning a later year
 if (state.grade || state.list.length) unstash(); else stash();
 if (state.step === 'out') try { comeBack = yearStep(history.state?.comeBack); } catch {}
 go(state.step);

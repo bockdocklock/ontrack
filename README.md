@@ -1,6 +1,6 @@
 # Am I on track?
 
-A free checker for Dublin High School students in Dublin, California. Tap in your classes and grades to see:
+A free checker for Dublin High School students in Dublin, California. Choose your transcript, or tap in your classes and grades, to see:
 
 - your GPA, your weighted GPA and your UC/CSU GPA
 - the diploma credits you still need, out of 230
@@ -10,7 +10,7 @@ A free checker for Dublin High School students in Dublin, California. Tap in you
 ## Please know
 
 - **This is a student project. It is not an official school or district site.** Your counselor has the final word.
-- **Your classes stay in your browser.** There is no account, no ads and no tracking. If you clear your browser data, your classes are gone.
+- **Your transcript and classes stay in your browser.** The file is read on your own device and is not sent anywhere. Your name, ID and birthday are not saved. There is no account, no ads and no tracking. If you clear your browser data, your classes are gone.
 - **AI helped build it**, both the code and the look.
 - Rules change. The page lists its sources with dates, and what it can't check.
 
@@ -23,8 +23,11 @@ It is plain HTML, CSS and JavaScript. There is nothing to install or build. Open
 | `index.html` | the page and its main styles |
 | `courses.js` | the class list |
 | `engine.js` | the rules for credits, GPA and A-G |
+| `transcript.js` | reads the classes out of a Dublin High transcript or report card |
 | `page.js` | the steps, the search and the result |
 | `stadium.js`, `stadium.css` | the moving stadium |
+
+`pdf.min.js` and `pdf.worker.min.js` are [PDF.js](https://github.com/mozilla/pdf.js) 6.5.438 by Mozilla, unchanged, under the Apache License 2.0 (see `pdfjs-license.txt`). `pdf.start.js` and `pdf.old.js` start it. They only load when someone opens a transcript.
 
 The font is [Gabarito](https://github.com/naipefoundry/gabarito), under the SIL Open Font License (see `gabarito-license.txt`).
 

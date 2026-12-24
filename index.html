@@ -235,6 +235,25 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
 .dot{position:fixed;width:10px;height:10px;margin:-5px;border-radius:50%;z-index:8;pointer-events:none;animation:fly .65s cubic-bezier(.1,.7,.3,1) both}
 @keyframes fly{70%{opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.4);opacity:0}}
 .mark h3,.own,.fix b,.first,.info p,#moves p,#toast span{overflow-wrap:anywhere}.field select{text-overflow:ellipsis}.mark a{color:inherit;font-weight:650}
+/* Reading a transcript */
+.pitch .btns{grid-template-columns:1fr 1fr}.pitch .btns .go{grid-column:1/-1}
+.orline{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}
+.dropbox{position:relative;border:3px dashed var(--edge);border-radius:24px;background:var(--paper);padding:26px 18px;display:grid;gap:10px;justify-items:center;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.dropbox:hover,.dropbox.over{border-color:var(--track);background:var(--sky)}.dropbox svg{width:64px;height:64px}
+.dropbox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.dropbox .go{display:grid;place-items:center;pointer-events:none}.dropbox:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:3px}.dropbox.busy{pointer-events:none;opacity:.75}
+.note{border-radius:18px;background:var(--paper);border-left:8px solid var(--sun);padding:14px 16px;display:grid;gap:8px;overflow-wrap:anywhere}.note.bad{border-color:var(--track)}.note:empty{display:none}
+.how{display:grid;gap:14px}.how ol{counter-reset:h;display:grid;gap:12px}
+@media(min-width:620px){.how ol{grid-template-columns:1fr 1fr}}
+.how ol li{counter-increment:h;background:var(--paper);border-radius:20px;padding:12px;display:grid;gap:10px;align-content:start;box-shadow:0 6px 16px -10px #0b173059}
+.how ol p{position:relative;padding:2px 4px 4px 42px;line-height:1.3}.how ol p::before{content:counter(h);position:absolute;left:2px;top:0;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:750}
+.how ol svg{width:100%;height:auto;display:block;border-radius:12px;background:#d9ecff}.how svg text{font-family:inherit;font-weight:650;fill:#12233f}
+.how ul{list-style:disc;padding-left:20px;display:grid;gap:6px}
+.rd{background:var(--paper);border-radius:18px;padding:10px 8px 10px 16px;display:grid;grid-template-columns:1fr auto auto;gap:2px 10px;align-items:center;overflow-wrap:anywhere;box-shadow:0 6px 16px -10px #0b173059}
+.rd b{font-weight:650;line-height:1.2}.rd small{display:block;font-weight:500;color:var(--soft);font-size:15px}.rd>.g{font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}.rd>.g i{font-style:normal;font-weight:500;color:var(--soft);font-size:15px}
+.rd.open{grid-template-columns:1fr auto;padding:14px;gap:12px}.rd.open>.wide{grid-column:1/-1}.rd.look{border:3px solid var(--sun)}
+.golink{display:inline-grid;place-items:center;min-height:52px;padding:10px 22px;border-radius:16px;background:var(--ink);color:var(--paper);font-weight:700;text-decoration:none;margin:0 8px 6px 0}.how a:not(.golink){color:inherit;font-weight:650}
+.years{display:grid;gap:10px}.years h2{font-size:20px;padding-top:8px}
 </style>
 <link rel="stylesheet" href="stadium.css"></head><body>
 
@@ -251,9 +270,9 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
   <div class="pitch">
     <h1 tabindex="-1">Am I on track?</h1>
     <p class="p">Find out what's left for your Dublin High diploma and for UC and CSU, and the one thing to do first.</p>
-    <ol class="plan3"><li><b>Pick your grade level</b></li><li><b>Tap your classes and grades</b>, one year at a time</li><li><b>See your GPA</b> and what to do next</li></ol>
-    <div class="btns"><button class="go" id="begin">Check my classes</button><button class="line" id="example">See an example first</button></div>
-    <p class="small soft">No account. Your classes stay in this browser.</p>
+    <ol class="plan3"><li><b>Add your transcript</b>, or tap in your classes</li><li><b>Check your grades</b> and fix anything</li><li><b>See your GPA</b> and what to do next</li></ol>
+    <div class="btns"><button class="go" id="upload">Fill it in from my transcript</button><button class="line" id="begin">Enter classes by hand</button><button class="line" id="example">See an example</button></div>
+    <p class="small soft">No account. Your transcript and classes stay in this browser.</p>
     <p class="small soft">Made by a Dublin High student with AI help. Not an official school site. Your counselor has the final word.</p>
     <p class="bug"><a class="plain" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSdiLxmI8PfI4M6FN8mZNSxEwqszec_JgHaX1uhMK96eHH_Ckw/viewform">Report a bug<span class="vh"> (opens a short Google Form in a new tab)</span></a><span class="small soft">Short Google Form. Leave out your name and grades.</span></p>
   </div>
@@ -283,7 +302,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <div class="btnrow"><button class="line" id="copy">Copy this for my counselor</button><span id="copied" role="status"></span></div>
         <textarea id="sum" hidden readonly rows="12" aria-label="Your summary"></textarea></section>
       <section><h2 id="yhead">Your classes</h2><div id="years" class="marks"></div>
-        <div class="btnrow" id="yrow"><span id="other"></span><button class="plain" id="regrade">Change my grade level</button><button class="plain" id="wipe">Start over</button></div></section>
+        <div class="btnrow" id="yrow"><span id="other"></span><button class="plain" id="again">Add a transcript</button><button class="plain" id="regrade">Change my grade level</button><button class="plain" id="wipe">Start over</button></div></section>
     </div>
     <div class="more">
       <details><summary>All 13 diploma subjects</summary><ul class="subj" id="grad"></ul></details>
@@ -293,7 +312,8 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <li>UC/CSU: only A-G classes from the summer after 9th grade to the summer after 11th, wherever you took them, with a limit on extra honors points. UC asks for 3.00 and CSU asks for 2.50.</li></ul></details>
       <details><summary>What this can't do</summary><ul class="dots">
         <li>Class names come from the 2027-28 planning sheets and UC's lists for 2024-25 and 2026-27. Diploma rules come from the 2023-24 district catalog, the newest one that could be opened, so new classes may count differently.</li>
-        <li>Marks: Dublin High only gives letter grades. A W/F counts as an F, so pick F. A P or NC from another school can't be entered here, so leave it empty and ask your counselor.</li>
+        <li>Reading a transcript: it works with the PDFs Infinite Campus makes for Dublin High, the transcript and the report card. Photos, screenshots, scans and other schools' layouts can't be read, so enter those classes by hand. It can get a class wrong, so check the list before you use it.</li>
+        <li>Marks: Dublin High only gives letter grades. A W/F counts as an F, so pick F. A P or CR on a transcript counts for diploma credits here, but not for a GPA or for UC and CSU. You can't tap it in by hand, so leave it empty and ask your counselor.</li>
         <li>Math from before fall 2026 follows UC's older rules: statistics can cover Algebra 2, and precalculus, calculus or statistics can cover a D or F in Geometry. Newer classes can't. Algebra 2 never covers Geometry.</li>
         <li>Covered years: a higher math or language class can cover a lower one. UC says that doesn't add to the number of A-G classes, so your counselor has the last word on the 15 and the 11.</li>
         <li>A first language class at a college usually counts as two years for UC, but not always. Look it up on assist.org.</li>
@@ -311,6 +331,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <li>Personal finance: under state law, students who graduate in 2031 or later also need a semester of it. This page doesn't check that yet.</li>
         <li>Meeting the minimum does not mean getting in. Many UC and CSU campuses want more.</li></ul></details>
       <details><summary>Where the rules come from</summary><p class="small soft" style="padding-bottom:8px">All read on December 23, 2026.</p><ul class="dots">
+        <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dhshelp/campus-portal-account-grades">Dublin High student help: Campus Portal</a> (the Infinite Campus address, read December 24)</li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dublin-high-school-counseling/graduation-requirements">Dublin High counseling: graduation requirements</a></li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dublin-high-school-counseling/course-catalog">DUSD course catalog, grades 9 to 12</a> (credits by subject, weighting, repeats)</li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dublin-high-school-counseling/course-planning-sheets">Course planning sheets for 2027-28</a> (class names)</li>
@@ -329,5 +350,5 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="courses.js"></script><script src="engine.js"></script><script src="stadium.js"></script><script src="page.js"></script>
+<script src="courses.js"></script><script src="engine.js"></script><script src="transcript.js"></script><script src="stadium.js"></script><script src="page.js"></script>
 </body></html>
