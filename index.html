@@ -83,7 +83,7 @@ a{color:inherit}
 
 /* Step by step */
 #quiz{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-.top{width:100%;max-width:760px;margin:auto;margin-block:0;padding:10px 12px 0;display:grid;grid-template-columns:auto 1fr;gap:4px;align-items:center}
+.top{width:100%;max-width:760px;margin:auto;margin-block:0;padding:10px 12px 0;display:grid;grid-template-columns:auto 1fr auto;gap:4px;align-items:center}
 .mini{position:relative;height:40px;margin-inline:4px 12px;container-type:inline-size}
 .mini::before{content:"";position:absolute;inset:27px 0 5px;border-radius:4px;background:var(--track)}
 .mini::after{content:"";position:absolute;right:0;top:27px;bottom:5px;width:8px;background:conic-gradient(#fff 25%,#12233f 0 50%,#fff 0 75%,#12233f 0) 0 0/4px 4px}
@@ -120,7 +120,10 @@ a{color:inherit}
 .tabs ol{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 4px}
 .tabs button{min-height:44px;border:0;border-radius:12px;background:var(--paper);font-weight:650;font-size:15px;padding:6px 12px;white-space:nowrap}
 .tabs [aria-current]{background:var(--ink);color:var(--paper)}.tabs b{font-weight:750;opacity:.75}
-.tools{position:absolute;left:14px;top:14px;z-index:2;display:flex;gap:8px}.tools .motion{position:static}
+.tools{position:absolute;right:14px;top:14px;z-index:2;display:flex;flex-direction:row-reverse;gap:8px}.tools .motion,.top .motion{position:static}
+[data-sound]{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}[data-sound] svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.motion[data-sound]{min-width:156px}.speak{left:auto;right:14px;top:auto;margin-top:14px}
+@media(max-width:380px){.motion[data-sound]{min-width:136px;font-size:14px;padding:6px 9px;gap:5px}.motion{font-size:14px;padding:6px 10px}}
 .plan3{counter-reset:n;display:grid;gap:8px}.plan3 li{counter-increment:n;display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;font-size:17px;line-height:1.25;text-align:left}.plan3 li::before{content:counter(n);width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:750;font-size:16px;grid-row:1/9}.plan3 b{font-weight:700}
 .plan3 li{display:block;position:relative;padding:4px 0 4px 42px}.plan3 li::before{position:absolute;left:0;top:0}
 .usual{text-align:start;line-height:1.25}.wide-btn{width:100%;min-height:56px}
@@ -251,7 +254,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
 </main>
 
 <main id="quiz" hidden>
-  <div class="top"><button class="plain" id="back">Back</button><div class="mini" id="mini" role="progressbar" aria-label="How far you are" aria-valuemin="0" aria-valuemax="100"></div></div>
+  <div class="top"><button class="plain" id="back">Back</button><div class="mini" id="mini" role="progressbar" aria-label="How far you are" aria-valuemin="0" aria-valuemax="100"></div><button class="motion" data-sound></button></div>
   <nav class="tabs" aria-label="Steps"><p id="where" class="small soft"></p><ol id="steps"></ol></nav>
   <div class="step" id="step"></div>
   <div class="act" id="act"><span id="count" role="status"></span><button class="go" id="next"></button></div>
@@ -259,6 +262,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
 
 <main id="result" hidden>
   <div class="demo" id="demo"><div class="wrap"><span>An example<span class="wide"> with a made-up 10th grader</span></span><button id="mine">Check my classes</button></div></div>
+  <button class="motion speak" data-sound></button>
   <div class="wrap answer">
     <div class="say"><h1 id="verdict" tabindex="-1"></h1><p class="p" id="why"></p><div id="first" class="first" hidden></div><button class="go" id="addsome" data-edit="9" hidden>Add my 9th grade classes</button>
       <dl class="board"><div><dt>GPA</dt><dd id="n1"></dd></div><div><dt>Weighted</dt><dd id="n2"></dd></div><div><dt>UC/CSU</dt><dd id="n3"></dd></div></dl></div>

@@ -46,21 +46,28 @@ const ART = { runner: `<svg class="runner" viewBox="0 0 64 60" aria-hidden="true
 
 // ---------- sound: made in code, off until the student turns it on ----------
 let loud = false, audio = null; try { loud = localStorage.getItem('on-track-sound') === 'on'; } catch {}
-const nameSound = () => document.querySelectorAll('[data-sound]').forEach(b => { b.textContent = loud ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', loud); });
+const SPEAKER = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4.500v-15L8 9Z" fill="currentColor"/><path d="${on ? 'M16.5 8.500q3 3.500 0 7M19 6q5 6 0 12' : 'm16.5 9.500 5 5m0-5-5 5'}"/></svg>`;
+const nameSound = () => document.querySelectorAll('[data-sound]').forEach(b => { b.innerHTML = `${SPEAKER(loud)}<span>Turn sound ${loud ? 'off' : 'on'}</span>`; });
+let played = false; // so one press never makes two sounds
 function sound(kind) {
-  if (!loud || !audio) return; const t = audio.currentTime; // audio only exists after a tap, so nothing ever plays by itself
+  played = true; if (!loud || !audio) return; const t = audio.currentTime; // audio only exists after a tap, so nothing ever plays by itself
   const out = (vol, len, at = 0) => { const g = audio.createGain(); g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(.0001, t + at + len); g.connect(audio.destination); return g; };
   const note = (hz, vol, len, at = 0, type = 'triangle', to = hz) => { const o = audio.createOscillator(); o.type = type; o.frequency.setValueAtTime(hz, t + at); o.frequency.exponentialRampToValueAtTime(to, t + at + len); o.connect(out(vol, len, at)); o.start(t + at); o.stop(t + at + len); };
   const hiss = (hz, vol, len, at = 0) => { const n = audio.createBufferSource(), size = Math.ceil(audio.sampleRate * len), b = audio.createBuffer(1, size, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < size; i++) d[i] = Math.random() * 2 - 1; n.buffer = b; const f = audio.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = hz; n.connect(f); f.connect(out(vol, len, at)); n.start(t + at); };
-  if (kind === 'tick') note(880, .08, .07, 0, 'triangle', 1320);
+  if (kind === 'tick') note(880, .13, .09, 0, 'triangle', 1320); // a class went in
+  if (kind === 'tap') note(520, .1, .05, 0, 'triangle', 340); // any other press
+  if (kind === 'hello') { note(523, .13, .16); note(784, .13, .26, .12); } // sound was just turned on
   if (kind === 'step') hiss(420, .12, .06);
   if (kind === 'stop') { note(330, .1, .16); note(247, .1, .22, .12); }
   if (kind === 'here') { note(523, .08, .14); note(659, .08, .2, .1); }
   if (kind === 'finish') { [523, 659, 784, 1047].forEach((hz, i) => note(hz, .11, .3, i * .12)); hiss(1100, .16, 1.8, .2); hiss(700, .12, 2.2, .3); }
 }
-const wakeAudio = () => { if (loud && !audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { loud = false; nameSound(); } audio?.resume?.(); };
+const wakeAudio = () => { if (loud && !audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { loud = false; nameSound(); try { localStorage.setItem('on-track-sound', 'off'); } catch {} toast('This browser can\'t play sound.'); } audio?.resume?.(); };
 nameSound(); document.addEventListener('pointerdown', wakeAudio); document.addEventListener('keydown', wakeAudio);
-document.querySelectorAll('[data-sound]').forEach(b => b.addEventListener('click', () => { loud = !loud; try { localStorage.setItem('on-track-sound', loud ? 'on' : 'off'); } catch {} nameSound(); wakeAudio(); sound('tick'); }));
+document.querySelectorAll('[data-sound]').forEach(b => b.addEventListener('click', () => { loud = !loud; wakeAudio(); try { localStorage.setItem('on-track-sound', loud ? 'on' : 'off'); } catch {} nameSound(); sound('hello'); }));
+// Every press clicks, unless it already made its own sound. Listening last means the button's own work is done.
+document.addEventListener('click', () => { played = false; }, true);
+document.addEventListener('click', e => { if (!played && e.target.closest?.('button,summary,a,input[type=radio],input[type=checkbox]')) sound('tap'); });
 LOOK.sound = sound;
 
 // A student can type a class name from any transcript, so it is never trusted: cleaned when saved, escaped when shown.
