@@ -118,6 +118,7 @@ a{color:inherit}
 
 /* Steps and jumping between years */
 .tabs{width:100%;max-width:760px;margin:auto;margin-block:0;padding:8px 20px 0}
+.feet{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}.need{margin:0}
 .tabs ol{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 4px}
 .tabs button{min-height:44px;border:0;border-radius:12px;background:var(--paper);font-weight:650;font-size:15px;padding:6px 12px;white-space:nowrap}
 .tabs [aria-current]{background:var(--ink);color:var(--paper)}.tabs b{font-weight:750;opacity:.75}
@@ -125,6 +126,7 @@ a{color:inherit}
 [data-sound]{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}[data-sound] svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .motion[data-sound]{min-width:156px}.speak{left:auto;right:14px;top:auto;margin-top:14px}
 @media(max-width:380px){.motion[data-sound]{min-width:136px;font-size:14px;padding:6px 9px;gap:5px}.motion{font-size:14px;padding:6px 10px}}
+@media(max-width:350px){.speak[data-sound]{min-width:46px;gap:0}.speak span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.lane.full button{grid-template-columns:34px 1fr auto 14px}.lane.full .road{display:none}.lane.full .c{grid-column:3}.lane.full button::after{grid-column:4}}
 .plan3{counter-reset:n;display:grid;gap:8px}.plan3 li{counter-increment:n;display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;font-size:17px;line-height:1.25;text-align:left}.plan3 li::before{content:counter(n);width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:750;font-size:16px;grid-row:1/9}.plan3 b{font-weight:700}
 .plan3 li{display:block;position:relative;padding:4px 0 4px 42px}.plan3 li::before{position:absolute;left:0;top:0}
 .usual{text-align:start;line-height:1.25}.wide-btn{width:100%;min-height:56px}
@@ -279,7 +281,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <div class="btnrow"><button class="line" id="copy">Copy this for my counselor</button><span id="copied" role="status"></span></div>
         <textarea id="sum" hidden readonly rows="12" aria-label="Your summary"></textarea></section>
       <section><h2 id="yhead">Your classes</h2><div id="years" class="marks"></div>
-        <div class="btnrow" id="yrow"><label class="vh" for="other">Year to add classes to</label><select class="pick" id="other"></select><button class="plain" id="regrade">Change my grade</button><button class="plain" id="wipe">Start over</button></div></section>
+        <div class="btnrow" id="yrow"><label class="vh" for="other">Year to add classes to</label><select class="pick" id="other"></select><button class="plain" id="regrade">Change my grade level</button><button class="plain" id="wipe">Start over</button></div></section>
     </div>
     <div class="more">
       <details><summary>All 13 diploma subjects</summary><ul class="subj" id="grad"></ul></details>
@@ -294,7 +296,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <li>Classes with another name: you say what kind of class it is, and this page can't check that. The class has to be on that school's own A-G list to count for UC and CSU.</li>
         <li>Repeats: both grades stay in the GPA and weighted GPA here, because the catalog doesn't say what Dublin High does. The UC/CSU GPA follows UC's rule.</li>
         <li>Outside classes: Dublin High wants a counselor's yes before you sign up, and an official transcript after. It counts at most 40 outside credits, 20 in one subject, and says it mostly approves classes it doesn't offer, or retakes. This page can't tell whether yours will be approved.</li>
-        <li>Outside classes for UC and CSU: the school or website has to have the class on its own A-G list. UC gives a college class one grade and one honors point. This page adds the point only for college and AP classes.</li>
+        <li>Outside classes for UC and CSU: the school or website has to have the class on its own A-G list. UC gives a college class one grade, and one honors point if the class transfers to UC. Algebra, geometry and trigonometry at a college usually don't, so they get no point here. This page adds the point only for college and AP classes.</li>
         <li>Not published, so ask your counselor: how many credits a college class is worth, and whether an AP class from another school gets the weighted point. Here it doesn't.</li>
         <li>Sports: a school team or marching band season takes 5 credits off the PE you need, 10 at most, and only in 10th and 11th grade. Freshmen take PE, and seniors who still need PE credits take the class. It earns no credits, so you still need 230 from classes here. You need 75 hours and a 2.0 GPA, and you have to apply. These are Emerald High's current rules, which cite district policy. No current Dublin High page could be opened, so check with the athletics office.</li>
         <li>Special education (SAI) classes count for the diploma only, because they aren't on UC's list. Ask your case manager. A few subjects are a best guess, because the catalog doesn't name one.</li>
@@ -318,7 +320,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
     </div>
     <p class="honest">Made by a Dublin High student with AI help. Not an official school site. Your counselor has the final word.</p>
     <p class="bug"><a class="plain" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSdiLxmI8PfI4M6FN8mZNSxEwqszec_JgHaX1uhMK96eHH_Ckw/viewform">Report a bug<span class="vh"> (opens a short Google Form in a new tab)</span></a><span class="small soft">Short Google Form. Leave out your name and grades.</span></p>
-    <p style="text-align:center"><button class="plain" data-sound></button><button class="plain" data-motion></button></p>
+    <p class="feet"><button class="plain" data-sound></button><button class="plain" data-motion></button></p>
   </div>
 </main>
 <div id="toast" role="status"></div>

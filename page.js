@@ -238,10 +238,12 @@ const outForm = () => `<div class="mark form"><h3>${esc(draft.as || draft.course
   ${draft.course || draft.as ? `<button class="plain left" id="other-class">Pick a different class</button>${draft.as ? kindPart() : ''}
   <fieldset class="pickone"><legend>Where did you take it?</legend>${Object.entries(WHERE).map(([k, [t, d]]) => `<label><input type="radio" name="from" value="${k}" ${draft.from === k ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</fieldset>
   <label class="field">When?<select id="outwhen"><option value="">Pick one</option>${WHENS.filter(([k]) => k === 'ms' ? draft.from : (draft.from || summer(k)) && (!summer(k) || +k.slice(1) <= Math.max(state.grade, 8)) && (summer(k) || +k <= Math.max(state.grade, 9))).map(([k, t]) => `<option value="${k}" ${draft.when === k ? 'selected' : ''}>${k === 'ms' ? 'Middle school, 7th or 8th grade' : t}</option>`).join('')}</select></label>
-  <button class="go" id="saveout" ${ready() ? '' : 'disabled'}>Add this class</button>`
+  <button class="go" id="saveout" ${ready() ? '' : 'disabled'}>Add this class</button><p class="soft small need" id="need">${need()}</p>`
   : `<div class="find"><label class="vh" for="q">Search all classes, or type the name on your transcript</label><input type="search" id="q" maxlength="60" placeholder="Type the name on your transcript" autocomplete="off" enterkeyhint="done"><ul id="hits"></ul></div><p class="soft small">Any name works, even one Dublin High doesn't use, like "Secondary Math 2" or "MATH 20".</p>`}
   <button class="plain left" id="cancelout">Cancel</button></div>`;
 const ready = () => draft.course && draft.from !== undefined && draft.when;
+const need = () => { const l = [draft.course ? '' : 'the kind of class', draft.from === undefined ? 'where you took it' : '', draft.when ? '' : 'when'].filter(Boolean); return l.length ? `Still to pick: ${l.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : ''; };
+const formCheck = () => { $('saveout').disabled = !ready(); $('need').textContent = need(); };
 const redrawOut = id => { drawOut(); nameNext(); $(id)?.focus({ preventScroll: true }); };
 
 // Short names students really type. Spaces, dots and capitals never matter.
@@ -482,10 +484,10 @@ $('step').addEventListener('click', e => {
 });
 $('step').addEventListener('change', e => {
   const t = e.target, x = state.list[t.dataset.i];
-  if (t.id === 'kind') { draft.course = COURSES[t.value] ? t.value : undefined; redrawOut('kind'); return; }
+  if (t.id === 'kind') { draft.course = COURSES[t.value] ? t.value : undefined; if (draft.course) $('agree')?.remove(); formCheck(); return; }
   if (t.dataset.kind !== undefined) { if (!COURSES[t.value]) return; x.course = t.value; if (COURSES[x.course].semester && x.from !== 'college') { x.s2 = ''; if (x.cr) x.cr = 5; } save(); drawOut(); $('step').querySelector(`[data-kind][data-i="${t.dataset.i}"]`).focus({ preventScroll: true }); return; }
   if (t.name === 'from') { draft.from = t.value; if (t.value === 'college' && draft.as && /^Integrated/.test(draft.course)) draft.course = undefined; if (!t.value && !summer(draft.when || '')) draft.when = ''; drawOut(); $('step').querySelector(`[name=from][value="${t.value}"]`).focus({ preventScroll: true }); return; }
-  if (t.id === 'outwhen') { draft.when = t.value; $('saveout').disabled = !ready(); return; }
+  if (t.id === 'outwhen') { draft.when = t.value; formCheck(); return; }
   if (t.dataset.cr !== undefined) { x.cr = +t.value; save(); drawOut(); $('step').querySelector(`select[data-i="${t.dataset.i}"]`).focus({ preventScroll: true }); return; }
   if (t.matches('.tick input')) { x.s1 = t.checked ? 'P' : ''; save(); if (t.checked) burst(t.parentNode); return; }
   if (!e.target.matches('.sem input')) return; const s = e.target.dataset; state.list[s.i][s.s] = e.target.value; save(); if (cOrBetter(e.target.value)) burst(e.target.parentNode); });

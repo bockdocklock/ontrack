@@ -39,11 +39,12 @@ function semesters(entries, COURSES) {
     const lang = c.grad === 'lang' ? c.subj.replace(/\d/, '') + (/^Another/.test(c.name) ? (e.as || '').toLowerCase().match(/[^\W\d_]+/)?.[0] || '' : '') : ''; // Korean 1 and Japanese 1 are not two levels of one language
     const add = (half, grade, more) => out.push({ c, name, id, lang, row, when: e.when, half, grade: grade || '', away, onTranscript: !away || cr > 0,
       weighted: c.weighted && !away, honors: c.ucHonors && (!away || /^AP /.test(c.name)), cr: away ? (half * 5 <= cr ? 5 : 0) : c.twoPeriods ? 10 : 5, ...more });
-    if (e.from === 'college') return add(2, e.s1, { college: true, cr, honors: !!c.area }); // one term, one grade, but a full year for A-G
+    if (e.from === 'college') return add(2, e.s1, { college: true, cr, honors: !!c.area && !BASIC.test(c.name) }); // one term, one grade, but a full year for A-G
     add(1, e.s1); if (!c.semester) add(2, e.s2);
   });
   return out.sort((a, b) => ORDER[a.when] - ORDER[b.when]);
 }
+const BASIC = /^((Advanced )?Algebra|Geometry|Integrated Math|Trigonometry)/; // UC gives a college class the extra point only if it transfers to UC, and these don't
 const halves = s => s.college ? [1, 2] : [s.half]; // a college class covers both halves of a year
 
 // ---------- GPA ----------
