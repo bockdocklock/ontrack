@@ -95,7 +95,7 @@ function graduation(sems, counts) {
   for (const s of sems) {
     if (!counts(s) || !s.cr) continue;
     const c = s.c;
-    if (c.sport) { if (['10', '11', '12'].includes(s.when) && sports < 10) { sports += 5; got.pe += 5; } continue; } // 5 a season, 10 at most
+    if (c.sport) { if (['10', '11', '12'].includes(s.when) && sports < 10) sports += 5; continue; } // takes 5 PE credits off a season, 10 at most, and earns none
     if (s.when === 's8' && !'CDE'.includes(c.area || '-')) continue; // before 9th grade only math, science and language count
     if (['alg1', 'alg1b', 'int1', 'int2', 'int3', 'alg2', 'adv'].includes(c.subj)) algebra = true;
     if (s.when === 'ms') { // no credit for middle school, but it can cover a language level
@@ -120,11 +120,11 @@ function graduation(sems, counts) {
   for (const l of Object.values(langs)) if (l !== best) got.elec += l.hs;
   const need = Object.fromEntries(GRAD);
   for (const [k, , n] of GRAD) need[k] = n;
-  need.lang = langNeed; need.elec += msLang; // 230 credits are still needed in total
+  need.lang = langNeed; need.pe -= sports; need.elec += msLang + sports; // 230 credits are still needed in total
   for (const [k] of GRAD) if (k !== 'elec' && got[k] > need[k]) { got.elec += got[k] - need[k]; got[k] = need[k]; }
   const total = Object.values(got).reduce((a, b) => a + b, 0);
   got.elec = Math.min(got.elec, need.elec);
-  return { got, need, total, algebra, langFromMiddle: msLang > 0, over };
+  return { got, need, total, algebra, langFromMiddle: msLang > 0, peOff: sports, over };
 }
 
 // ---------- UC and CSU A-G ----------

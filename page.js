@@ -175,14 +175,14 @@ function drawChips(fresh) {
   // Leave out a class already passed with a C or better in another year.
   const passed = new Set(state.list.filter(e => e.when !== w && [e.s1, COURSES[e.course].semester ? 'A' : e.s2].every(cOrBetter) && !COURSES[e.course].repeatable).map(e => e.course));
   for (const c of new Set([...tapFor(w).filter(c => !passed.has(c)), ...mine])) (by[COURSES[c].sport ? SP : COURSES[c].group] ??= []).push(c);
-  $('groups').innerHTML = [...new Set(Object.values(COURSES).map(c => c.group)), SP].filter(g => by[g]).map(g => `<div class="group" role="group" aria-label="${GROUPS[g] || g}"><h3><svg viewBox="0 0 28 28" aria-hidden="true">${ICON[g] || ICON['PE and health']}</svg>${GROUPS[g] || g}</h3>${g === SP ? '<p class="soft small">A school team season can give 5 PE credits, 10 at most, if you apply and it is approved. Club teams don\'t count.</p>' : ''}<div class="chips">${by[g].map(c => {
+  $('groups').innerHTML = [...new Set(Object.values(COURSES).map(c => c.group)), SP].filter(g => by[g]).map(g => `<div class="group" role="group" aria-label="${GROUPS[g] || g}"><h3><svg viewBox="0 0 28 28" aria-hidden="true">${ICON[g] || ICON['PE and health']}</svg>${GROUPS[g] || g}</h3>${g === SP ? '<p class="soft small">A school team season can take 5 credits off the 20 you need in PE, 10 at most, if you apply and it is approved. It earns no credits. Club teams don\'t count.</p>' : ''}<div class="chips">${by[g].map(c => {
     const n = mine.filter(x => x === c).length;
     return `<button class="chip${c === fresh ? ' new' : ''}" data-c="${c}" aria-pressed="${n > 0}">${c}${n > 1 ? ` (${n} times)` : ''}</button>`; }).join('')}</div></div>`).join('');
 }
 const semRow = (e, i, h, label) => `<fieldset class="sem"><legend class="vh">${esc(nameOf(e))}, ${label.replace('Sem', 'semester')} grade</legend><span aria-hidden="true">${label}</span>${['A', 'B', 'C', 'D', 'F'].map(g => `<label><input type="radio" name="r${i}s${h}" data-i="${i}" data-s="s${h}" value="${g}" ${e['s' + h] === g ? 'checked' : ''}><i>${g}</i></label>`).join('')}</fieldset>`;
 function marksFor(e, i) {
   const c = COURSES[e.course];
-  if (c.sport) return `<label class="tick"><input type="checkbox" data-i="${i}" data-s="s1" value="P" ${e.s1 === 'P' ? 'checked' : ''}> Finished, and the PE credit was approved</label>`;
+  if (c.sport) return `<label class="tick"><input type="checkbox" data-i="${i}" data-s="s1" value="P" ${e.s1 === 'P' ? 'checked' : ''}> Finished, and the PE exemption was approved</label>`;
   return `<div class="sems">${e.from === 'college' || c.semester ? semRow(e, i, 1, 'Grade') : semRow(e, i, 1, 'Sem 1') + semRow(e, i, 2, 'Sem 2')}</div>`;
 }
 function drawMarks() { $('marks').innerHTML = inYear(yearOf(state.step)).map(([e, i]) => `<div class="mark"><h3>${esc(nameOf(e))}</h3>${marksFor(e, i)}</div>`).join(''); }
@@ -244,7 +244,7 @@ const ready = () => draft.course && draft.from !== undefined && draft.when;
 const redrawOut = id => { drawOut(); nameNext(); $(id)?.focus({ preventScroll: true }); };
 
 // Short names students really type. Spaces, dots and capitals never matter.
-const KEYS = { 'Integrated Math 1': 'int math 1 im1 im 1 math 1 integrated 1 secondary math 1', 'Integrated Math 2': 'int math 2 im2 im 2 math 2 integrated 2 secondary math 2', 'Integrated Math 3': 'int math 3 im3 im 3 math 3 integrated 3 secondary math 3', 'Algebra 1A': 'alg 1a', 'Algebra 1B': 'alg 1b', 'Financial Applications': 'fin app financial math', 'Trigonometry': 'trig', 'English 4': 'eng 4 senior english',
+const KEYS = { 'Integrated Math 1': 'int math 1 im1 im 1 math 1 integrated 1 secondary math 1', 'Integrated Math 2': 'int math 2 im2 im 2 math 2 integrated 2 secondary math 2', 'Integrated Math 3': 'int math 3 im3 im 3 math 3 integrated 3 secondary math 3', 'Algebra 1A': 'alg 1a', 'Algebra 1B': 'alg 1b', 'Financial Applications': 'fin app financial math', 'Trigonometry': 'trig', 'French 1': 'french 1a french 1b', 'Spanish 1': 'spanish 1a spanish 1b', 'Two Dimensional Design': '2d design 2 d design', 'English 4': 'eng 4 senior english',
   'Nursing Careers': 'rop cna', 'Medical Occupations': 'rop med occ', 'Emergency Medical Responder': 'rop emr emt', 'Criminal Justice Academy': 'rop cja', 'Developmental Psychology of Children 1': 'rop dev psych child development', 'Developmental Psychology of Children 2': 'rop dev psych child development', 'Cybersecurity and ICT Essentials': 'rop ict', 'Internet Engineering 1': 'rop ccna cisco networks', 'Internet Engineering 2': 'rop ccna cisco networks', 'Construction Technology 1': 'rop construction', 'Construction Technology 2': 'rop construction', 'Automotive Technology': 'rop auto shop car', 'Auto Body Repair 1': 'rop auto shop car', 'Auto Body Repair 2': 'rop auto shop car', 'Environmental Sustainability': 'pltw es', 'Honors American Sign Language 4': 'asl 4 honors', 'Not sure what kind of class': 'unknown',
   'AP Environmental Science': 'apes ap enviro envi sci', 'Computer Science Essentials': 'cse comp sci essentials', 'AP Computer Science A': 'apcsa csa ap comp sci java', 'AP Computer Science Principles': 'apcsp csp ap comp sci', 'AP U.S. History': 'apush ap us', 'U.S. History': 'ush us history', 'AP World History': 'apwh whap ap world', 'World History': 'wh', 'AP Government and Politics': 'ap gov apgov gopo apgopo', 'Civics': 'gov government', 'AP English Language': 'ap lang aplang apel', 'AP English Literature': 'ap lit aplit', 'English 1': 'eng 1 freshman english', 'English 2': 'eng 2', 'English 3': 'eng 3',
   'AP Calculus AB': 'calc ab ap calc apcalc', 'AP Calculus BC': 'calc bc ap calc apcalc', 'Calculus': 'calc', 'Precalculus': 'precalc pre calc math analysis', 'AP Precalculus': 'ap precalc ap pre calc', 'Honors Precalculus': 'honors precalc h precalc', 'Algebra 1': 'alg 1', 'Algebra 2': 'alg 2', 'Advanced Algebra 2': 'adv alg 2', 'Geometry': 'geo', 'AP Statistics': 'ap stats apstats', 'Statistics': 'stats', 'Biology': 'bio', 'AP Biology': 'ap bio apbio', 'Chemistry': 'chem', 'Honors Chemistry': 'honors chem h chem', 'AP Chemistry': 'ap chem apchem', 'Honors Physics': 'h physics', 'AP Physics C Mechanics': 'ap physics apphys ap phys', 'Physics in the Universe': 'physics pitu', 'Anatomy and Physiology': 'anatomy a and p', 'Principles of Biomedical Science': 'pbs biomed', 'Human Body Systems': 'hbs biomed', 'Honors Medical Interventions': 'hmi mi biomed', 'Honors Biomedical Innovations': 'bi hbi biomed',
@@ -277,7 +277,7 @@ function hits() {
   const text = $('q').value, found = find(text), out = state.step === 'out';
   const own = clean(text), mine = plainText(own) ? `<li><button class="own" data-own="${esc(own)}">${out ? `Use "${esc(own)}" as the name` : `Not at Dublin High? Add "${esc(own)}"`}<small>${out ? 'then say what kind of class it is' : 'as a class from another school'}</small></button></li>` : '';
   const list = found.filter(n => n !== UNSURE && !(out && COURSES[n].sport)).slice(0, 6);
-  $('hits').innerHTML = !plainText(text) ? '' : list.map(n => `<li><button data-add="${n}">${n}${COURSES[n].sport ? `<small>${plainText(text).split(' ').every(t => !plainText(n).includes(t)) ? 'your ' + n.toLowerCase().replace(' sport', '') + ' season, ' : ''}PE credit</small>` : ''}</button></li>`).join('') + (out || list.length < 3 ? mine : '');
+  $('hits').innerHTML = !plainText(text) ? '' : list.map(n => `<li><button data-add="${n}">${n}${COURSES[n].sport ? `<small>${plainText(text).split(' ').every(t => !plainText(n).includes(t)) ? 'your ' + n.toLowerCase().replace(' sport', '') + ' season, ' : ''}PE exemption</small>` : ''}</button></li>`).join('') + (out || list.length < 3 ? mine : '');
 }
 function toast(text, undo) {
   $('toast').innerHTML = `<div><span></span>${undo ? '<button>Undo</button>' : ''}</div>`; $('toast').querySelector('span').textContent = text;
@@ -285,7 +285,7 @@ function toast(text, undo) {
   const me = $('toast').firstChild; setTimeout(() => { if (me.isConnected && !me.contains(document.activeElement)) me.remove(); }, undo ? 8000 : 2200);
 }
 const refresh = c => { drawChips(c); nameNext(); save(); };
-function add(course) { if (COURSES[course].sport && yearOf(state.step) === '9') return toast('Sports credit starts in 10th grade. Everyone takes PE in 9th.'); sound('tick'); state.list.push({ course, when: yearOf(state.step), s1: '', s2: '' }); refresh(course); hop($('mini').firstChild); }
+function add(course) { if (COURSES[course].sport && yearOf(state.step) === '9') return toast('PE exemptions for sports start in 10th grade. Everyone takes PE in 9th.'); sound('tick'); state.list.push({ course, when: yearOf(state.step), s1: '', s2: '' }); refresh(course); hop($('mini').firstChild); }
 function drop(course) {
   const i = state.list.findLastIndex(e => e.course === course && e.when === yearOf(state.step)); if (i < 0) return;
   const [gone] = state.list.splice(i, 1); refresh(course);
@@ -311,6 +311,7 @@ function moves(r) {
   if (state.grade < 12 && r.uc.plan.done.C >= 3 && r.sems.filter(s => s.c.area === 'C').length < 8) tips.push('UC asks for 3 years of math and recommends 4. For science it asks for 2 and recommends 3.');
   const old = state.list.filter(e => +e.when < state.grade && !COURSES[e.course].sport && !e.s1 && !e.s2).length;
   if (old && !ungraded(r)) tips.push(`${old} ${old === 1 ? 'class from an earlier year has' : 'classes from earlier years have'} no grade yet, so ${old === 1 ? 'it isn\'t' : 'they aren\'t'} counted as done.`);
+  if (r.grad.plan.got.phys >= 10 && r.sems.some(s => s.name === 'Computer Science Essentials') && !r.sems.some(s => s.c.grad === 'phys' && s.name !== 'Computer Science Essentials')) tips.push('Dublin High seems to file Computer Science Essentials as physical science. Ask your counselor if it can take the place of chemistry or physics.');
   if (r.ask.length) tips.push(`Ask your counselor what ${r.ask.length === 1 ? 'this class counts' : 'these classes count'} as: ${r.ask.join(', ')}. Until then ${r.ask.length === 1 ? 'it is' : 'they are'} left out here.`);
   if (r.grad.plan.over) tips.push('Dublin High counts at most 40 credits from outside, and 20 in one subject. The rest is left out here.');
   if (state.list.some(e => e.from && !e.cr && e.when !== 'ms' && e.course !== UNSURE)) tips.push('Ask your counselor if your outside classes can go on your Dublin High transcript. Until then they count for UC and CSU only.');
@@ -394,7 +395,7 @@ function drawResult(fresh) {
   $('other').hidden = state.grade >= 12; $('other').innerHTML = '<option value="">Plan a later year</option>' + ['10', '11', '12'].filter(k => +k > state.grade && !inYear(k).length).map(k => `<option value="${k}">${LABEL[k]}</option>`).join('');
   $('yhead').textContent = state.sample ? 'Their classes' : 'Your classes'; $('yrow').hidden = state.sample;
   $('grad').innerHTML = GRAD.map(([k, label]) => [k, label, r.grad.now.got[k], r.grad.plan.got[k], r.grad.plan.need[k]]).sort((x, y) => (x[3] >= x[4]) - (y[3] >= y[4])).map(([k, label, now, plan, need]) => {
-    const note = k === 'lang' ? (r.grad.plan.langFromMiddle ? ' Middle school covers a level, but not the credits, so electives go up.' : ' Two levels of the same language.') : k === 'math' ? ' Must include Algebra 1 or Integrated Math 1.' : '';
+    const note = k === 'lang' ? (r.grad.plan.langFromMiddle ? ' Middle school covers a level, but not the credits, so electives go up.' : ' Two levels of the same language.') : k === 'math' ? ' Must include Algebra 1 or Integrated Math 1.' : k === 'pe' && r.grad.plan.peOff ? ` Sports take ${r.grad.plan.peOff} off the usual 20. They earn no credits, so electives go up.` : k === 'elec' ? ' Extra credits from other subjects count here. Your transcript lists them under their own subject.' : '';
     return `<li><b>${label}</b><span>${now} of ${need}${plan > now ? `, ${plan - now} on the way` : ''}</span><div class="bar" aria-hidden="true"><s style="width:${need ? plan / need * 100 : 100}%"></s><s style="width:${need ? now / need * 100 : 100}%"></s></div>${note ? `<span class="soft small" style="grid-column:1/-1">${note.trim()}</span>` : ''}</li>`;
   }).join('') + `<li><b>A-G years before 12th grade</b><span>${r.before12} of 11</span><span class="soft small" style="grid-column:1/-1">UC wants 11 of the 15 years finished before senior year starts. This counts classes in progress.</span></li>`;
   $('addsome').hidden = !!state.list.length; $('sum').hidden = true; $('copied').textContent = '';
@@ -402,7 +403,7 @@ function drawResult(fresh) {
 }
 const planRow = p => `<li><b>${p.name}</b><i>${p.need}</i><span>${p.idea}</span></li>`;
 const fixCard = f => `<div class="fix">${ART.hurdle}<b>${esc(f.text)}</b><span class="soft">${esc(f.tip)}</span></div>`;
-const marks = e => { if (COURSES[e.course].sport) return e.s1 ? 'credit approved' : 'not finished'; const s = COURSES[e.course].semester || e.from === 'college' ? [e.s1] : [e.s1, e.s2]; return s.some(Boolean) ? s.map(x => x || '–').join('/') : ''; };
+const marks = e => { if (COURSES[e.course].sport) return e.s1 ? 'exemption approved' : 'not finished'; const s = COURSES[e.course].semester || e.from === 'college' ? [e.s1] : [e.s1, e.s2]; return s.some(Boolean) ? s.map(x => x || '–').join('/') : ''; };
 let last;
 
 // ---------- motion: only answers what the student did ----------
