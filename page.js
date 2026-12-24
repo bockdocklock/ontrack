@@ -342,7 +342,7 @@ function unstashRead() { // the same care as with saved classes: keep only what 
 }
 const WHY = {
   picture: 'is a picture. This site can only read the PDF from Infinite Campus, not photos or screenshots.', scan: 'is a scan or a photo inside a PDF, so there is no text to read. Download the PDF straight from Infinite Campus.', kind: 'isn\'t a PDF. Download your transcript from Infinite Campus as a PDF.', locked: 'is locked with a password. Download a new copy from Infinite Campus.',
-  broken: 'couldn\'t be opened. It may be damaged or not finished downloading. Try downloading it again.', big: 'is too big to be a transcript.', other: 'doesn\'t look like a Dublin High transcript or report card.', load: 'couldn\'t be read, because the reader didn\'t load. Check your internet and try again.', old: 'can\'t be read by this browser. Update it, or try another browser or a computer.',
+  broken: 'couldn\'t be opened. It may be damaged or not finished downloading. Try downloading it again.', big: 'is too big to be a transcript.', other: 'doesn\'t look like a Dublin High transcript or report card.', load: 'couldn\'t be read, because the reader didn\'t load. Check your internet, refresh this page and try again.', old: 'can\'t be read by this browser. Update it, or try another browser or a computer.',
 };
 const bytesOf = f => f.arrayBuffer ? f.arrayBuffer() : new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsArrayBuffer(f); });
 async function pdfPages(file) { // the words on every page and where they stand
@@ -350,15 +350,15 @@ async function pdfPages(file) { // the words on every page and where they stand
   let data; try { data = new Uint8Array(await bytesOf(file)); } catch { throw 'broken'; }
   if (!String.fromCharCode(...data.subarray(0, 1024)).includes('%PDF')) throw 'kind';
   let lib; try { Promise.withResolvers ??= function () { let resolve, reject; const promise = new this((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }; // browsers from before 2024
-    lib = window.pdfjsLib || await import('./pdf.min.js'); if (!window.pdfjsLib) lib.GlobalWorkerOptions.workerSrc = new URL('pdf.start.js', document.baseURI).href; } catch { throw 'load'; }
-  let task, doc; try { task = lib.getDocument({ data, verbosity: 0 }); doc = await task.promise; } catch (e) { throw e?.name === 'PasswordException' ? 'locked' : /worker|fetch|import/i.test(e?.message || '') ? 'load' : /^(TypeError|ReferenceError|SyntaxError)$/.test(e?.name) ? 'old' : 'broken'; }
+    lib = window.pdfjsLib || await import('./pdf.min.js'); if (!window.pdfjsLib) lib.GlobalWorkerOptions.workerSrc = new URL('pdf.start.js', document.baseURI).href; } catch (e) { pdfPages.why = '1 ' + e?.message; throw 'load'; }
+  let task, doc; try { task = lib.getDocument({ data, verbosity: 0 }); doc = await task.promise; } catch (e) { pdfPages.why = '2 ' + e?.message; throw e?.name === 'PasswordException' ? 'locked' : /worker|fetch|import/i.test(e?.message || '') ? 'load' : /^(TypeError|ReferenceError|SyntaxError)$/.test(e?.name) ? 'old' : 'broken'; }
   try { const pages = []; for (let n = 1; n <= Math.min(doc.numPages, 12); n++) { const p = await doc.getPage(n), t = await p.getTextContent(); pages.push({ width: p.view[2] - p.view[0], items: t.items.filter(i => i.str?.trim()).map(i => ({ x: i.transform[4] - p.view[0], y: i.transform[5], w: i.width, s: i.str })) }); }
     if (pages.reduce((a, p) => a + p.items.length, 0) < 5) throw 'scan'; return pages; } catch (e) { throw typeof e === 'string' ? e : /^(TypeError|ReferenceError)$/.test(e?.name) ? 'old' : 'broken'; } finally { task.destroy?.(); }
 }
 async function takeFiles(files) {
   files = [...files].slice(0, 6); if (!files.length) return; const me = takeFiles.last = {}, box = $('step').querySelector('.dropbox'); box?.classList.add('busy'); say('Reading your file…');
   const pages = [], bad = [];
-  for (const f of files) try { const p = await pdfPages(f); if (TRANSCRIPT.build([p]).list.length) pages.push(p); else throw 'other'; } catch (e) { bad.push(`"${clean(f.name) || 'This file'}" ${WHY[e] || WHY.broken}`); }
+  for (const f of files) try { const p = await pdfPages(f); if (TRANSCRIPT.build([p]).list.length) pages.push(p); else throw 'other'; } catch (e) { bad.push(`"${clean(f.name) || 'This file'}" ${WHY[e] || WHY.broken}${e === 'load' ? ` (For a bug report: ${clean(String(pdfPages.why)).slice(0, 90)})` : ''}`); }
   if (takeFiles.last !== me) return; box?.classList.remove('busy'); if (state.step !== 'file') return; // a newer file, or they moved on
   if (!pages.length) { const i = $('pdf'); if (i) i.value = ''; return say(bad.join(' '), true); }
   got = TRANSCRIPT.build(pages); got.list.forEach(e => { if (e.as) e.as = clean(e.as); e.title = clean(e.title) || e.course; }); got.keep = got.kind === 'report'; stashRead(); sound('finish'); go('check'); if (bad.length) toast(bad.join(' '), null, 9000);
@@ -381,7 +381,7 @@ function drawFile() {
     <div id="filemsg" class="note" role="alert"></div>
     <p class="small soft">The file is read here in your browser and isn't sent anywhere. Your name, ID and birthday are not saved.</p>
     <p class="orline"><span>Can't get the PDF?</span> <button class="line" data-hand>Enter my classes by hand</button></p>
-    <section class="how"><h2>How to get your transcript</h2><p>${ICLINK('Open Infinite Campus').replace('<a ', '<a class="golink" ')} <span class="small soft">It opens in a new tab, so this page stays here. Check that the address starts with icampus.dublinusd.org before you log in.</span></p><ol>${[`<b>Log in to Infinite Campus.</b> ${ICLINK('Open the Dublin login page')} and pick <b>Campus Student</b>, or Campus Parent for a parent account.`, '<b>Open the menu</b> and press <b>Documents</b>.', '<b>Press your transcript.</b> It has every year. A report card only has this year.', '<b>Download the PDF.</b> Then come back here and choose it.'].map((t, i) => `<li>${PICS[i]}<p>${t}</p></li>`).join('')}</ol>
+    <section class="how"><h2>How to get your transcript</h2><p>${ICLINK('Open Infinite Campus').replace('<a ', '<a class="golink" ')}</p><p class="small soft">It opens in a new tab, so this page stays here. Check that the address starts with <b>icampus.dublinusd.org</b> before you log in.</p><ol>${[`<b>Log in to Infinite Campus.</b> ${ICLINK('Open the Dublin login page')} and pick <b>Campus Student</b>, or Campus Parent for a parent account.`, '<b>Open the menu</b> and press <b>Documents</b>.', '<b>Press your transcript.</b> It has every year. A report card only has this year.', '<b>Download the PDF.</b> Then come back here and choose it.'].map((t, i) => `<li>${PICS[i]}<p>${t}</p></li>`).join('')}</ol>
       <details><summary>On a phone</summary><ul><li>Open the Campus Student app, or Infinite Campus in your browser, and go to <b>Documents</b> the same way.</li><li>When the PDF is open, press share or download, and save it to your phone. On an iPhone, pick <b>Save to Files</b>.</li><li>Come back here, press <b>Choose my PDF</b> and pick it from your files.</li><li>If the app won't save it, do it on a computer or enter your classes by hand.</li></ul></details>
       <details><summary>No transcript under Documents?</summary><ul><li>Pick the right school year if there is a menu for it.</li><li>A report card works too, for this year's classes. Add the older ones by hand.</li><li>Your counselor can give you a transcript. If it's on paper, enter your classes by hand.</li></ul></details>
       <details><summary>What can and can't be read</summary><ul><li><b>Works:</b> the transcript and the report card that Infinite Campus makes for Dublin High, as PDFs.</li><li><b>Doesn't work:</b> photos, screenshots, scans of paper, and most transcripts from other schools.</li></ul></details></section>`;
@@ -394,13 +394,17 @@ function readRow(e, i) {
   return `<div class="rd open${e.check ? ' look' : ''}"><b>${esc(known)}<small>${where}Your file says "${esc(e.title)}"</small></b><button class="plain" data-fix="${i}">Done<span class="vh"> with ${esc(known)}</span></button>
     <label class="field wide"><span>Class<span class="vh"> for ${esc(e.title)}</span></span><select data-i="${i}" data-rcourse>${allOptions(e.course)}</select></label><label class="field wide"><span>When<span class="vh">, ${esc(e.title)}</span></span><select data-i="${i}" data-rwhen>${WHENS.map(([k, t]) => `<option value="${k}" ${k === e.when ? 'selected' : ''}>${t}</option>`).join('')}</select></label><div class="wide">${marksFor(e, i)}</div><button class="plain left wide" data-rdrop="${i}">Take this class off<span class="vh">, ${esc(e.title)}</span></button></div>`;
 }
-function drawCheck() {
-  const l = got.list.map((e, i) => [e, i]), look = l.filter(([e]) => e.check), rest = l.filter(([e]) => !e.check), n = l.length, mine = state.sample ? 0 : state.list.length;
+const readSum = () => {
+  const n = got.list.length;
   const real = got.list.map(e => ({ ...e, s1: e.guess?.s1 && e.guess.s1 === e.s1 ? '' : e.s1, s2: e.guess?.s2 && e.guess.s2 === e.s2 ? '' : e.s2 })), count = got.total && n ? check(real, got.grade, COURSES).grad.now.total : 0; // what this site makes of it, not just what the paper says
   const sum = !n ? '' : got.kind !== 'transcript' ? 'A report card only has one school year. Choose your transcript and report card together, or enter the other years by hand.' : !got.total ? '' : Math.abs(got.total - count) < .1 || got.both && count > got.total ? `These classes come to ${count} finished diploma credits${count === got.total ? ', the same as on your transcript' : ''}.` : `Your transcript says ${got.total} credits, but this site counts ${count} from these classes. Check each year for a class that is ${count < got.total ? 'missing or wrong' : 'in here twice'}.`;
-  $('step').innerHTML = `<h1 tabindex="-1">${n ? `Found ${n} class${n === 1 ? '' : 'es'}. Is this right?` : 'No classes left.'}</h1><p class="soft">${sum} Nothing counts until you press the button below.</p>
+  return sum + ' Nothing counts until you press the button below.';
+};
+function drawCheck() {
+  const l = got.list.map((e, i) => [e, i]), look = l.filter(([e]) => e.check), rest = l.filter(([e]) => !e.check), n = l.length, mine = state.sample ? 0 : state.list.length;
+  $('step').innerHTML = `<h1 tabindex="-1">${n ? `Found ${n} class${n === 1 ? '' : 'es'}. Is this right?` : 'No classes left.'}</h1><p class="soft" id="readsum">${readSum()}</p>
     <label class="field">Your grade level now<select id="rgrade">${[9, 10, 11, 12].map(g => `<option value="${g}" ${g === got.grade ? 'selected' : ''}>${LABEL[g]}</option>`).join('')}</select></label>
-    ${got.tentative ? `<div class="note"><p>Some grades in your file are progress or quarter grades. They aren't final, so they are left out.</p><label class="tick"><input type="checkbox" id="soft" ${got.soft ? 'checked' : ''}> Use them for now, as a guess</label></div>` : ''}
+    ${got.tentative ? `<div class="note"><p>Some grades in your file are progress or quarter grades. They aren't final, so they are ${got.soft ? 'only a guess' : 'left out'}.</p><label class="tick"><input type="checkbox" id="soft" ${got.soft ? 'checked' : ''}> Use them for now, as a guess</label></div>` : ''}
     ${mine ? `<fieldset class="pickone"><legend>You already have ${mine} class${mine === 1 ? '' : 'es'} here</legend>${[[0, 'Replace them', 'Start over with what is in this file.'], [1, 'Keep them', 'Add this file to them. The same class in the same year gets the new grades.']].map(([v, a, b]) => `<label><input type="radio" name="keep" value="${v}" ${+got.keep === v ? 'checked' : ''}><span><b>${a}</b><small>${b}</small></span></label>`).join('')}</fieldset>` : ''}
     ${look.length ? `<section class="years"><h2>Look at ${look.length === 1 ? 'this one' : `these ${look.length}`} first</h2>${look.map(([e, i]) => readRow(e, i)).join('')}</section>` : ''}
     ${WHENS.map(([k, t]) => [t, rest.filter(([e]) => e.when === k)]).filter(([, r]) => r.length).map(([t, r]) => `<section class="years"><h2>${t}</h2>${r.map(([e, i]) => readRow(e, i)).join('')}</section>`).join('')}
@@ -422,21 +426,21 @@ function changeRead(t, x) {
   if (t.id === 'rgrade') { got.grade = +t.value; stashRead(); return true; }
   if (t.id === 'soft') { got.soft = t.checked; for (const e of got.list) if (e.soft) { for (const k of ['s1', 's2']) if (t.checked) { if (!e[k] && e.soft[k] && !COURSES[e.course].sport) { e[k] = e.soft[k]; (e.guess ??= {})[k] = e[k]; } } else if (e.guess?.[k] && e.guess[k] === e[k]) e[k] = ''; if (!t.checked) delete e.guess; } redrawRead('#soft'); return true; }
   if (t.name === 'keep') { got.keep = t.value === '1'; stashRead(); return true; }
-  if (t.dataset.rcourse !== undefined) { if (!COURSES[t.value]) return true; const was = COURSES[x.course], now = COURSES[t.value]; x.course = t.value; x.check = false; if (was.sport !== now.sport) x.s1 = x.s2 = ''; if (now.semester && !x.s1 && x.s2) { x.s1 = x.s2; x.s2 = ''; } if (!x.from) { if (/^(Other|Another) /.test(t.value)) x.as = x.title; else delete x.as; } redrawRead(`[data-rcourse][data-i="${t.dataset.i}"]`); return true; }
+  if (t.dataset.rcourse !== undefined) { if (!COURSES[t.value]) return true; const was = COURSES[x.course], now = COURSES[t.value]; x.course = t.value; x.check = false; if (was.sport !== now.sport) x.s1 = x.s2 = ''; if (now.semester && !x.s1) for (const o of [x, x.soft, x.guess]) if (o && !o.s1 && o.s2) { o.s1 = o.s2; o.s2 = ''; } if (!x.from) { if (/^(Other|Another) /.test(t.value)) x.as = x.title; else delete x.as; } redrawRead(`[data-rcourse][data-i="${t.dataset.i}"]`); return true; }
   if (t.dataset.rwhen !== undefined) { if (t.value in ORDER) x.when = t.value; redrawRead(`[data-rwhen][data-i="${t.dataset.i}"]`); return true; }
   return false;
 }
 function useRead() {
   const before = structuredClone(state), form = draft, read = got, out = got.list.map(e => ({ course: e.course, when: e.when, s1: e.s1, s2: e.s2, ...(e.as ? { as: e.as } : {}), ...(e.from ? { from: e.from, ...(e.from === 'old' ? {} : { cr: e.cr || 0 }) } : {}) }));
   if (!out.length) return; const keep = got.keep && !state.sample && state.list.length, mine = keep ? [...state.list] : [];
-  if (keep) for (const e of out) { const at = mine.findIndex(o => o && o.course === e.course && o.when === e.when && (o.from || '') === (e.from || '') && (o.as || '') === (e.as || '')); if (at < 0) state.list.push(e); else { for (const k of ['s1', 's2']) if (e[k]) state.list[at][k] = e[k]; mine[at] = null; } } // each old class is matched once
+  if (keep) for (const e of out) { const at = mine.findIndex(o => o && o.course === e.course && o.when === e.when && (o.from || '') === (e.from || '') && (o.as || '') === (e.as || '')); if (at < 0) state.list.push(e); else { for (const k of ['s1', 's2', 'cr']) if (e[k]) state.list[at][k] = e[k]; mine[at] = null; } } // each old class is matched once
   else { state.list = out; draft = null; }
   state.grade = got.grade; state.sample = false; own = null; editing = false; comeBack = got = null; stashRead(); stash(); warn.told = true; go('result'); save();
   toast(`Filled in ${out.length} class${out.length === 1 ? '' : 'es'}.${unsaved ? ' This browser isn\'t saving them, so closing the page clears them.' : ''}`, () => { state = before; draft = form; got = read; stash(); stashRead(); go(before.list.length ? 'result' : 'check'); save(); }, unsaved ? 12000 : 8000);
 }
 for (const kind of ['dragover', 'drop']) document.addEventListener(kind, e => { if (state.step !== 'file' || !e.dataTransfer) return; e.preventDefault(); $('step').querySelector('.dropbox')?.classList.toggle('over', kind === 'dragover'); if (kind === 'drop') takeFiles(e.dataTransfer.files); });
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('step').querySelector('.dropbox')?.classList.remove('over'); });
-for (const kind of ['click', 'change', 'keydown']) $('step').addEventListener(kind, () => { if (state.step === 'check') setTimeout(stashRead); });
+for (const kind of ['click', 'change', 'keydown']) $('step').addEventListener(kind, () => { if (state.step === 'check') setTimeout(() => { stashRead(); const p = $('readsum'); if (p && got && p.textContent !== readSum()) p.textContent = readSum(); }); });
 
 // ---------- the result ----------
 const years = (y, more = '') => y === .5 ? `1 ${more}semester` : y === 1 ? `1 ${more}year` : `${y} ${more}years`;
