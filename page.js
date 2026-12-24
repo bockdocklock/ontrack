@@ -154,7 +154,7 @@ function drawStep(dir) {
     const now = +w === state.grade, usual = USUAL[w] && !inYear(w).length ? USUAL[w] : null;
     box.innerHTML = `<h1 tabindex="-1">${w === 'ms' ? 'Did you take any of these in middle school?' : now ? `What are you taking in ${LABEL[w]}?` : +w < state.grade ? `What did you take in ${LABEL[w]}?` : `Plan your ${LABEL[w]}.`}</h1>
       <p class="soft">${w === 'ms' ? 'Only math and languages count for UC and CSU. Skip this if you took none.' : 'Tap every class. Tap again to take it off. Summer and outside classes come later.'}</p>
-      <div class="find"><label class="vh" for="q">Search all classes</label><input type="search" id="q" placeholder="Search, like APES or calc bc" autocomplete="off" enterkeyhint="done"><ul id="hits"></ul></div>${usual ? `<button class="line usual" id="usual">Add ${usual.slice(0, -1).join(', ')} and ${usual.at(-1)}</button>` : ''}<div id="groups" class="step" style="padding:0"></div>`;
+      <div class="find"><label class="vh" for="q">Search all classes</label><input type="search" id="q" placeholder="${state.step === 'ms' ? 'Search math and languages' : 'Search, like APES or calc bc'}" autocomplete="off" enterkeyhint="done"><ul id="hits"></ul></div>${usual ? `<button class="line usual" id="usual">Add ${usual.slice(0, -1).join(', ')} and ${usual.at(-1)}</button>` : ''}<div id="groups" class="step" style="padding:0"></div>`;
     drawChips();
   } else {
     box.innerHTML = `<h1 tabindex="-1">${+w === state.grade ? `Any grades yet in ${LABEL[w]}?` : `How did ${short(w)} go?`}</h1><p class="soft">No grade yet? Leave it empty. Tap a grade again to clear it.</p><div class="marks" id="marks"></div>`;
