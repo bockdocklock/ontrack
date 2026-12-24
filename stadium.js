@@ -160,9 +160,11 @@ const intro = at(stage, hero), track = at(document.getElementById('result'), doc
 const A = stadium(intro, document.querySelector('.pitch')), B = stadium(track);
 if (B.flat) track.remove(); else document.getElementById('lap').style.display = 'none'; // no canvas: the drawn lap stays
 new MutationObserver(() => { (document.getElementById('welcome').hidden ? B : A).wake(); watch(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-window.LOOK = { front: A, back: B, art: { runner, hurdle }, view: step => { clearInterval(watch.t); if (step === 'welcome') A.welcome(); }, result: (now, plan, blocks) => { B.result(now, plan, blocks); watch(); }, stadium };
+window.LOOK = { front: A, back: B, art: { runner, hurdle }, view: step => { clearInterval(watch.t); if (step === 'welcome') A.welcome(); }, result: (now, plan, blocks) => { ran = now > 0; B.result(now, plan, blocks); watch(); }, stadium };
 // The run plays once by itself. One small button skips it, then offers it again.
 const skip = document.createElement('button'); skip.className = 'motion skip'; if (!B.flat) document.getElementById('result').insertBefore(skip, track);
-function watch() { clearInterval(watch.t); const show = () => { skip.hidden = still(); skip.textContent = B.running ? 'Skip' : 'Watch again'; if (!B.running) clearInterval(watch.t); }; show(); watch.t = setInterval(show, 200); }
+let ran = false;
+function watch() { clearInterval(watch.t); const show = () => { skip.hidden = still() || !ran; // nothing to watch at 0 credits
+    skip.textContent = B.running ? 'Skip' : 'Watch again'; if (!B.running) clearInterval(watch.t); }; show(); watch.t = setInterval(show, 200); }
 skip.addEventListener('click', () => { B.running ? B.skip() : B.replay(); watch(); });
 }
