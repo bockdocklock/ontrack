@@ -106,13 +106,16 @@ function path() { // every screen for this student, in order. "9" picks classes,
   if (state.grade) out.push('out');
   return out;
 }
+let at = 0, comeBack = null; // the place in the browser's history, and the year to return to after adding an outside class from it
 const yearOf = step => step.replace(/g$/, '');
 function go(step, dir = 'fwd', quiet) { // quiet: redraw only, for the browser's Back button or a change made in another tab
   const p = path();
   if (!editing && !['welcome', 'result'].includes(step) && !p.includes(step)) step = p.includes(yearOf(step)) ? yearOf(step) : 'grade';
-  if (step !== 'out') draft = null;
+  if (step.endsWith('g') && !inYear(yearOf(step)).length) step = yearOf(step); // nothing left to grade
+  let kept = '';
+  if (state.step === 'out' && step !== 'out') { comeBack = null; if (draft) { if (ready()) { kept = `Added ${pending()}.`; keepDraft(); } else if (pending()) kept = `${pending()} isn't added yet. Finish it under Summer, outside.`; else draft = null; } }
   state.step = step; if (!editing && quiet !== 'tab') save();
-  if (!quiet) try { history[go.used ? 'pushState' : 'replaceState']({ step, editing, sample: state.sample }, ''); go.used = true; } catch {}
+  if (!quiet) try { at = go.used ? at + 1 : history.state?.n || 0; history[go.used ? 'pushState' : 'replaceState']({ step, editing, sample: state.sample, n: at }, ''); go.used = true; } catch {}
   $('welcome').hidden = step !== 'welcome'; $('result').hidden = step !== 'result'; $('quiz').hidden = ['welcome', 'result'].includes(step);
   $('toast').innerHTML = '';
   LOOK.view?.(step);
@@ -122,11 +125,11 @@ function go(step, dir = 'fwd', quiet) { // quiet: redraw only, for the browser's
   else { drawStep(dir); title = $('step').querySelector('h1'); }
   if (quiet === 'tab') return;
   try { window.scrollTo(0, 0); } catch {}
-  title?.focus({ preventScroll: true }); warn();
+  title?.focus({ preventScroll: true }); if (kept) toast(kept, null, 5000); warn();
 }
 function nextStep() {
   const s = state.step, w = yearOf(s);
-  if (s === 'out') return 'result';
+  if (s === 'out') return comeBack || 'result';
   if (s === w && inYear(w).length) return w + 'g';
   if (editing) return 'result';
   const p = path(); return p[p.indexOf(s) + 1] || 'result';
@@ -134,6 +137,7 @@ function nextStep() {
 function prevStep() {
   const s = state.step;
   if (editing) return s.endsWith('g') ? yearOf(s) : 'result';
+  if (s === 'out' && comeBack) return comeBack;
   const p = path(); return p[p.indexOf(s) - 1] || 'welcome';
 }
 const short = w => w === 'ms' ? 'middle school' : w === 'out' ? 'summer and outside' : LABEL[w];
@@ -157,7 +161,7 @@ function drawStep(dir) {
     const now = +w === state.grade, usual = usualFor(w);
     box.innerHTML = `<h1 tabindex="-1">${w === 'ms' ? 'Did you take any of these in middle school?' : now ? `What are you taking in ${LABEL[w]}?` : +w < state.grade ? `What did you take in ${LABEL[w]}?` : `Plan your ${LABEL[w]}.`}</h1>
       <p class="soft">${w === 'ms' ? 'Only math and languages count for UC and CSU. Skip this if you took none.' : 'Tap every class. Tap again to take it off. Summer and outside classes come later.'}</p>
-      <div class="find"><label class="vh" for="q">Search all classes</label><input type="search" id="q" placeholder="${state.step === 'ms' ? 'Search math and languages' : 'Search, like APES or calc bc'}" autocomplete="off" enterkeyhint="done"><ul id="hits"></ul></div>${usual ? `<button class="line usual" id="usual">Add ${usual.slice(0, -1).join(', ')} and ${usual.at(-1)}</button>` : ''}<div id="groups" class="step" style="padding:0"></div>`;
+      <div class="find"><label class="vh" for="q">Search all classes</label><input type="search" id="q" placeholder="${state.step === 'ms' ? 'Search math and languages' : 'Search, like APES or calc bc'}" autocomplete="off" enterkeyhint="done"><ul id="hits"></ul></div>${usual ? `<button class="line usual" id="usual">${usualText(usual)}</button>` : ''}<div id="groups" class="step" style="padding:0"></div>`;
     drawChips();
   } else {
     box.innerHTML = `<h1 tabindex="-1">${+w >= state.grade ? `Any grades yet in ${LABEL[w]}?` : `How did ${short(w)} go?`}</h1><p class="soft">No grade yet? Leave it empty. Tap a grade again to clear it.</p><div class="marks" id="marks"></div>`;
@@ -173,12 +177,13 @@ function nameNext() {
   if (state.step !== 'grade') drawTabs(); // the counts in the row on top
   const k = inYear(yearOf(state.step)).length; $('count').textContent = state.step.endsWith('g') || state.step === 'out' || !k ? '' : k === 1 ? '1 class' : k + ' classes';
   const n = nextStep(), w = yearOf(state.step), none = !inYear(w).length;
-  if (state.step === 'out') { $('next').textContent = editing ? 'Done' : none ? 'None, see my result' : 'See my result'; return; }
+  if (state.step === 'out') { $('next').textContent = comeBack ? `Back to ${short(yearOf(comeBack))}` : editing ? 'Done' : none ? 'None, see my result' : 'See my result'; return; }
   $('next').textContent = n === 'result' ? (editing ? 'Done' : 'See my result') : n.endsWith('g') && yearOf(n) === w ? 'Next: grades' : none && w === 'ms' ? 'None of these' : `Next: ${short(yearOf(n))}`;
 }
 const GROUPS = { 'Special education': 'Special education (SAI)', 'Computer science and engineering': 'Computer science and engineering', 'Other electives': 'Other classes' };
 // The one-tap button leaves out what is already entered, in any year. It needs at least two classes left.
-function usualFor(w) { const l = USUAL[w] && !inYear(w).length ? USUAL[w].filter(c => !state.list.some(e => e.course === c)) : []; return l.length > 1 ? l : null; }
+const leftOf = w => USUAL[w].filter(c => !state.list.some(e => e.course === c)), usualText = l => `Add ${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
+function usualFor(w) { const l = USUAL[w] && !inYear(w).length ? leftOf(w) : []; return l.length > 1 ? l : null; }
 function drawChips(fresh) {
   const w = yearOf(state.step), mine = inYear(w).map(([e]) => e.course), by = {}, SP = 'Sports and marching band';
   // Leave out a class already passed with a C or better in another year.
@@ -188,7 +193,7 @@ function drawChips(fresh) {
     const n = mine.filter(x => x === c).length;
     return `<button class="chip${c === fresh ? ' new' : ''}" data-c="${c}" aria-pressed="${n > 0}">${c}${n > 1 ? ` (${n} times)` : ''}</button>`; }).join('')}</div></div>`).join('');
 }
-const semRow = (e, i, h, label) => `<fieldset class="sem"><legend class="vh">${esc(nameOf(e))}, ${label.replace('Sem', 'semester')} grade</legend><span aria-hidden="true">${label}</span>${['A', 'B', 'C', 'D', 'F'].map(g => `<label><input type="radio" name="r${i}s${h}" data-i="${i}" data-s="s${h}" value="${g}" ${e['s' + h] === g ? 'checked' : ''}><i>${g}</i></label>`).join('')}</fieldset>`;
+const semRow = (e, i, h, label) => `<fieldset class="sem"><legend class="vh">${esc(nameOf(e))}, ${label === 'Grade' ? 'grade' : label.replace('Sem', 'semester') + ' grade'}</legend><span aria-hidden="true">${label}</span>${['A', 'B', 'C', 'D', 'F'].map(g => `<label><input type="radio" name="r${i}s${h}" data-i="${i}" data-s="s${h}" value="${g}" ${e['s' + h] === g ? 'checked' : ''}><i>${g}</i></label>`).join('')}</fieldset>`;
 function marksFor(e, i) {
   const c = COURSES[e.course];
   if (c.sport) return `<label class="tick"><input type="checkbox" data-i="${i}" data-s="s1" value="P" ${e.s1 === 'P' ? 'checked' : ''}> Finished, and the PE exemption was approved</label>`;
@@ -221,9 +226,9 @@ const kindOptions = now => `${now ? '' : '<option value="">Pick the kind</option
 // What a strange class name probably is. It is only ever a suggestion: the student has to agree.
 const HINTS = [
   [/financ|martial|culinary|liberal arts|industrial arts|(?:spanish|french|mandarin|chinese|korean|japanese|german|latin) (?:lit|comp)/, ''],
-  [/pre ?alg|\bmth\b/, ''], [/pre ?cal|pcalc|math(ematical)? analysis/, 'Precalculus'], [/\b(?:alg|algebra) ?2\b/, 'Algebra 2'], [/trig/, 'Trigonometry'], [/\bcalc/, 'Calculus'], [/\bstat/, 'Statistics'],
+  [/pre ?alg|\bmth\b/, ''], [/(?:linear|abstract|modern) alg/, 'Other math class above Algebra 2'], [/latin american? (?:hist|hst|stud)/, 'Other world history class'], [/biograph/, ''], [/pre ?cal|pcalc|math(ematical)? analysis/, 'Precalculus'], [/\b(?:alg|algebra) ?2\b/, 'Algebra 2'], [/trig/, 'Trigonometry'], [/\bcalc/, 'Calculus'], [/\bstat/, 'Statistics'],
   [/\b(?:math|mathematics|maths|im) ?([123])\b/, m => 'Integrated Math ' + m[1]], [/geom/, 'Geometry'], [/\b(?:alg|algebra|algebr)\w* ?2|(?:adv\w*|interm\w*|coll\w*) alg/, 'Algebra 2'], [/\balg/, 'Algebra 1'],
-  [/physical ed|phys ed|\bpe\b|\bp e\b|weight|fitness/, 'PE, any class (full year)'], [/health (?:sci|care|occ)/, ''], [/health/, 'Contemporary Health'], [/bio|life sci|living (?:env|earth)/, 'Biology'], [/chem/, 'Chemistry'], [/(?:in|of) the universe/, ''], [/physics|\bphys\b(?! sci)/, 'Other physics class'], [/physical sci|phys sci|\bearth|geolog|astron|environ|marine|ocean|(?:integrated|int|general|gen) sci/, 'Other earth, environmental or combined science class'],
+  [/physical ed|phys ed|\bpe\b|\bp e\b|weight|fitness/, 'PE, any class (full year)'], [/health ?(?:sci|care|occ)/, ''], [/health/, 'Contemporary Health'], [/bio|life sci|living (?:env|earth)/, 'Biology'], [/chem/, 'Chemistry'], [/(?:in|of) the universe/, ''], [/physics|\bphys\b(?! sci)/, 'Other physics class'], [/physical sci|phys sci|\bearth|geolog|astron|environ|marine|ocean|(?:integrated|int|general|gen) sci/, 'Other earth, environmental or combined science class'],
   [/(?:world|wrld|global|european|euro) ?(?:hist|hst|civ|stud|geo)/, 'Other world history class'], [/(?:\bus|american|amer|united states|u s) ?(?:hist|hst)/, 'Other U.S. history class'], [/\bgov|civic|politic/, 'Civics'], [/econ/, 'Economics'],
   [/\b(spanish|span|french|fren|mandarin|chinese|asl|american sign language)\D*([1234])/, m => ({ s: 'Spanish ', f: 'French ', m: 'Mandarin ', c: 'Mandarin ', a: 'American Sign Language ' })[m[1][0]] + m[2]], [/\b(?:korean|kor|japanese|japn?|jpn|german|ger|latin|hindi|telugu|tamil|arabic|italian|russian|vietnamese|farsi|persian|punjabi|urdu|hebrew|portuguese|tagalog|filipino)\D*([1234])/, m => 'Another language, level ' + m[1]],
   [/english|\beng ?\d|\bengl?\b|language arts|\bela\b|literature|\blit\b|composition|writing|rhetoric/, 'Other English class'], [/choir|chorus|\bband\b|orchestra|music|guitar|piano/, 'Other music class'], [/drama|theat|acting/, 'Other theater class'], [/dance/, 'Other dance class'], [/\barts?\b|drawing|paint|ceramic|photo|graphic design|film/, 'Other art, music or drama class'],
@@ -245,17 +250,19 @@ const outCard = (e, i) => { const n = esc(nameOf(e)), ask = e.course === UNSURE,
 const kindPart = () => { const g = guess(draft.as, draft.from); return `${g && g !== draft.course ? `<button class="line usual" id="agree" data-kindis="${g}">Sounds like ${kindName(g)}. Use that</button>` : ''}
   <label class="field">What kind of class is it?<select id="kind">${kindOptions(draft.course)}</select></label>
   <p class="soft small">Check it on ${UCLIST}, under that school's name. If it isn't there, it doesn't count for UC or CSU.</p>`; };
+const whens = () => WHENS.filter(([k]) => k === 'ms' ? draft.from : (draft.from || summer(k)) && (!summer(k) || +k.slice(1) <= Math.max(state.grade, 8)) && (summer(k) || +k <= Math.max(state.grade, 9)));
 const outForm = () => `<div class="mark form"><h3>${esc(draft.as || draft.course || 'Which class?')}</h3>
   ${draft.course || draft.as ? `<button class="plain left" id="other-class">Pick a different class</button>${draft.as ? kindPart() : ''}
   <fieldset class="pickone"><legend>Where did you take it?</legend>${Object.entries(WHERE).map(([k, [t, d]]) => `<label><input type="radio" name="from" value="${k}" ${draft.from === k ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}</fieldset>
-  <label class="field">When?<select id="outwhen"><option value="">Pick one</option>${WHENS.filter(([k]) => k === 'ms' ? draft.from : (draft.from || summer(k)) && (!summer(k) || +k.slice(1) <= Math.max(state.grade, 8)) && (summer(k) || +k <= Math.max(state.grade, 9))).map(([k, t]) => `<option value="${k}" ${draft.when === k ? 'selected' : ''}>${k === 'ms' ? 'Middle school, 7th or 8th grade' : t}</option>`).join('')}</select></label>
+  <label class="field">When?<select id="outwhen"><option value="">Pick one</option>${whens().map(([k, t]) => `<option value="${k}" ${draft.when === k ? 'selected' : ''}>${k === 'ms' ? 'Middle school, 7th or 8th grade' : t}</option>`).join('')}</select></label>
   <button class="go" id="saveout" ${ready() ? '' : 'disabled'}>Add this class</button><p class="soft small need" id="need">${need()}</p>`
-  : `<div class="find"><label class="vh" for="q">Search all classes, or type the name on your transcript</label><input type="search" id="q" maxlength="60" placeholder="Type the name on your transcript" autocomplete="off" enterkeyhint="done"><ul id="hits"></ul></div><p class="soft small">Any name works, even one Dublin High doesn't use, like "Secondary Math 2" or "MATH 20".</p>`}
+  : `<div class="find"><label class="vh" for="q">Search all classes, or type the name on your transcript</label><input type="search" id="q" maxlength="60" value="${esc(draft.q || '')}" placeholder="Type the name on your transcript" autocomplete="off" enterkeyhint="done"><ul id="hits"></ul></div><p class="soft small">Any name works, even one Dublin High doesn't use, like "Secondary Math 2" or "MATH 20".</p>`}
   <button class="plain left" id="cancelout">Cancel</button></div>`;
-const ready = () => draft.course && draft.from !== undefined && draft.when;
-const need = () => { const l = [draft.course ? '' : 'the kind of class', draft.from === undefined ? 'where you took it' : '', draft.when ? '' : 'when'].filter(Boolean); return l.length ? `Still to pick: ${l.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : ''; };
+const ready = () => draft.course && draft.from !== undefined && whens().some(([k]) => k === draft.when);
+const pending = () => draft ? draft.as || draft.course || (/[\p{L}\p{N}]/u.test(draft.q || '') ? clean(draft.q) : '') : ''; // what a half-filled form is about
+const need = () => { const l = [draft.course ? '' : 'the kind of class', draft.from === undefined ? 'where you took it' : '', whens().some(([k]) => k === draft.when) ? '' : 'when'].filter(Boolean); return l.length ? `Still to pick: ${l.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : ''; };
 const formCheck = () => { $('saveout').disabled = !ready(); $('need').textContent = need(); };
-const redrawOut = id => { drawOut(); nameNext(); $(id)?.focus({ preventScroll: true }); };
+const redrawOut = id => { drawOut(); nameNext(); ($(id) || $('step').querySelector('h1')).focus({ preventScroll: true }); };
 
 // Short names students really type. Spaces, dots and capitals never matter.
 const KEYS = { 'Integrated Math 1': 'int math 1 im1 im 1 math 1 integrated 1 secondary math 1', 'Integrated Math 2': 'int math 2 im2 im 2 math 2 integrated 2 secondary math 2', 'Integrated Math 3': 'int math 3 im3 im 3 math 3 integrated 3 secondary math 3', 'Algebra 1A': 'alg 1a', 'Algebra 1B': 'alg 1b', 'Financial Applications': 'fin app financial math', 'Trigonometry': 'trig', 'French 1': 'french 1a french 1b', 'Spanish 1': 'spanish 1a spanish 1b espanol 1', 'Spanish 2': 'espanol 2', 'Spanish 3': 'espanol 3', 'French 2': 'francais 2', 'Two Dimensional Design': '2d design 2 d design', 'English 4': 'eng 4 senior english english 12 eng 12',
@@ -279,8 +286,8 @@ function slips(a, b) { // how many letters are wrong, missing, extra or swapped
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
   return d[a.length][b.length];
 }
-function find(text) { // "alg2" and "ap2d" are tried again with a space
-  const l = look(text), apart = text.replace(/([a-z])(\d)/gi, '$1 $2'); return l.length || apart === text ? l : look(apart);
+function find(text) { // "alg2" and "spanish3" are read with a space first
+  const apart = text.replace(/([a-z])(\d)/gi, '$1 $2'), l = look(apart); return l.length || apart === text ? l : look(text);
 }
 function look(text) {
   const raw = plainText(text.slice(0, 80)), q = /^rop\b/.test(raw) && !raw.includes(' ') ? raw : raw.replace(NOISE, ' ').replace(/ +/g, ' ').trim() || raw, words = q.split(' ').filter(Boolean); if (!words.length) return [];
@@ -293,7 +300,7 @@ function look(text) {
 }
 function hits() {
   const text = $('q').value, out = state.step === 'out', real = /[\p{L}\p{N}]/u.test(text), foreign = real && !/[a-z]/i.test(plainText(text)) && /[^\x00-\x7f]/.test(text);
-  const found = foreign ? [] : find(text).filter(n => state.step !== 'ms' || 'CE'.includes(COURSES[n].area || '-')); // middle school only counts for math and languages
+  const found = foreign ? [] : find(text).filter(n => state.step !== 'ms' || 'CE'.includes(COURSES[n].area || '-') && COURSES[n].subj !== 'cs'); // middle school only counts for math and languages
   const own = clean(text), mine = real && own ? `<li><button class="own" data-own="${esc(own)}">${out ? `Use "${esc(own)}" as the name` : `Not at Dublin High? Add "${esc(own)}"`}<small>${out ? 'then say what kind of class it is' : 'as a class from another school'}</small></button></li>` : '';
   const list = found.filter(n => n !== UNSURE && !(out && COURSES[n].sport)).slice(0, 6);
   $('hits').innerHTML = !real ? '' : list.map(n => `<li><button data-add="${n}">${n}${COURSES[n].sport ? `<small>${plainText(text).split(' ').every(t => !plainText(n).includes(t)) ? 'your ' + n.toLowerCase().replace(' sport', '') + ' season, ' : ''}PE exemption</small>` : ''}</button></li>`).join('') + (out || list.length < 3 ? mine : '');
@@ -303,12 +310,12 @@ function toast(text, undo, ms = undo ? 8000 : 2200) {
   if (undo) $('toast').querySelector('button').addEventListener('click', () => { $('toast').innerHTML = ''; undo(); if (document.activeElement === document.body) document.querySelector('main:not([hidden]) h1')?.focus({ preventScroll: true }); });
   const me = $('toast').firstChild, leave = () => { if (!me.isConnected) return; if (me.contains(document.activeElement)) setTimeout(leave, 2000); else me.remove(); }; setTimeout(leave, ms);
 }
-const refresh = c => { drawChips(c); nameNext(); save(); warn(); };
+const refresh = c => { const u = $('usual'), l = u && leftOf(yearOf(state.step)); if (u) l.length > 1 ? u.textContent = usualText(l) : u.remove(); drawChips(c); nameNext(); save(); warn(); };
 function add(course) { if (COURSES[course].sport && !['10', '11'].includes(yearOf(state.step))) return toast(yearOf(state.step) === '12' ? 'Sports only take PE credits off in 10th and 11th grade. Seniors who still need PE take the class.' : 'PE exemptions for sports start in 10th grade. Everyone takes PE in 9th.'); sound('tick'); state.list.push({ course, when: yearOf(state.step), s1: '', s2: '' }); refresh(course); hop($('mini').firstChild); }
 function drop(course) {
   const i = state.list.findLastIndex(e => e.course === course && e.when === yearOf(state.step) && !e.from); if (i < 0) return;
   const [gone] = state.list.splice(i, 1); refresh(course);
-  if (gone.s1 || gone.s2) toast(`Took off ${course} and its grades.`, () => { const again = state.list.findIndex(e => e.course === course && e.when === gone.when && !e.from && !e.s1 && !e.s2); if (again < 0) state.list.splice(i, 0, gone); else state.list[again] = gone; refresh(course); });
+  if (gone.s1 || gone.s2) toast(`Took off ${course}${COURSES[course].sport ? '' : ' and its grades'}.`, () => { const again = state.list.findIndex(e => e.course === course && e.when === gone.when && !e.from && !e.s1 && !e.s2); if (again < 0) state.list.splice(i, 0, gone); else state.list[again] = gone; refresh(course); });
 }
 
 // ---------- the result ----------
@@ -320,7 +327,7 @@ const IDEAS = {
 };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 function moves(r) {
-  const fix = r.problems.map(p => ({ text: p.text, tip: p.tip || (p.type === 'grad' && /^You would/.test(p.text) ? 'Did you enter every class? Add the ones you left out first, then ask your counselor.' : p.type === 'gpa' ? (state.grade > 11 ? 'It stops at the summer after 11th grade, so ask your counselor what your options are.' : r.sems.some(s => s.c.area && /[DF]/.test(s.grade) && +s.when.replace('s', '') > 8 && s.when !== '9') ? 'Repeating a D or F by the summer after 11th grade helps the most.' : 'Better grades in A-G classes up to the summer after 11th grade raise it.') : 'Bring this to your counselor first.') }));
+  const fix = r.problems.map(p => ({ text: p.text, tip: p.tip || (p.type === 'grad' && /^You would/.test(p.text) ? 'Did you enter every class? Add the ones you left out first, then ask your counselor.' : p.type === 'gpa' ? (state.grade > 11 ? 'It stops at the summer after 11th grade, so ask your counselor what your options are.' : r.ucg.low ? 'Repeating a D or F by the summer after 11th grade helps the most.' : 'Better grades in A-G classes up to the summer after 11th grade raise it.') : 'Bring this to your counselor first.') }));
   const seen = new Set(), pair = { eng: 'B', math: 'C', world: 'A', us: 'A', lang: 'E', life: 'D', phys: 'D' }, plan = [], tips = [];
   const tongue = r.sems.some(s => s.c.grad === 'lang');
   for (const g of r.gradGaps) if (g.k !== 'elec') {
@@ -334,6 +341,7 @@ function moves(r) {
   if (el && state.grade < 12) plan.push({ name: 'Electives', need: el.short + ' credits', idea: 'Any classes you like' });
   if (r.covered.length) tips.push(`A C or better in semester 2 of ${r.covered.join(' and ')} also covers semester 1 for UC and CSU.`);
   if (!r.grad.plan.algebra && r.sems.some(s => s.c.grad === 'math') && !r.sems.some(s => /^(alg1|int1)/.test(s.c.subj))) tips.push('Took Algebra 1 or Integrated Math 1 in middle school? Add it, because the diploma needs it.');
+  else if (!r.grad.plan.algebra && r.sems.some(s => s.c.grad === 'math') && !r.problems.some(p => /Integrated Math 1\.$/.test(p.text))) tips.push('The diploma needs Algebra 1 or Integrated Math 1. Ask your counselor how you can cover it.');
   if (state.grade < 12 && r.uc.plan.done.C >= 3 && r.sems.filter(s => s.c.area === 'C').length < 8) tips.push('UC asks for 3 years of math and recommends 4. For science it asks for 2 and recommends 3.');
   const old = state.list.filter(e => +e.when < state.grade && !COURSES[e.course].sport && !e.s1 && !e.s2).length;
   if (old && !ungraded(r)) tips.push(`${old} ${old === 1 ? 'class from an earlier year has' : 'classes from earlier years have'} no grade yet, so ${old === 1 ? 'it isn\'t' : 'they aren\'t'} counted as done.`);
@@ -354,7 +362,8 @@ function verdict(r) {
   if (n) return [`${n > 3 || farOff(r) ? 'Not yet' : 'Almost'}. ${n} ${n === 1 ? 'thing' : 'things'} to fix.`, r.problems[0].text];
   if (gaps && state.grade === 12) return ['Yes for the diploma, not yet for UC/CSU.', 'Some A-G lanes below are still open.'];
   if (gaps) return ['Yes, so far.', 'Some requirements still need a class, and you have time to plan them.'];
-  if (r.grad.now.total >= 230 && r.uc.now.total === 15) return ['You finished everything.', 'All 230 credits and all 7 UC/CSU lanes are done.'];
+  if (!r.grad.plan.algebra) return ['Almost sure.', 'The diploma needs Algebra 1 or Integrated Math 1, and it isn\'t in what you entered.'];
+  if (r.uc.now.total === 15 && r.grad.now.algebra && GRAD.every(([k]) => r.grad.now.got[k] >= r.grad.now.need[k])) return ['You finished everything.', 'All 230 credits and all 7 UC/CSU lanes are done.'];
   return ['Yes, you\'re on track.', 'That holds if you pass what you\'re taking and planning.'];
 }
 const two = x => x === null ? '–' : x.toFixed(2);
@@ -392,10 +401,10 @@ function drawResult(fresh) {
   const r = check(state.list, state.grade || 9, COURSES), m = moves(r), [a, b] = verdict(r);
   last = r; if (fresh && state.sample !== shown.sample) LOOK.back?.forget?.(), shown = { lap: 0, n: [0, 0, 0], sample: state.sample };
   const hurdles = Object.values(Object.fromEntries(r.problems.filter(x => x.course).map(x => [x.course, { course: x.course, area: x.block, grade: x.grade }]))); // one per class
-  $('demo').hidden = !state.sample; $('verdict').innerHTML = a.replace(/^([^.]+\.) (.+)$/, '<span class="keep">$1</span> <span class="keep">$2</span>'); const blank = ungraded(r), start = blank && [...inOrder()][0]; $('why').textContent = m.fix[0] && !blank ? '' : b; $('why').hidden = !!m.fix[0] && !blank;
+  $('demo').hidden = !state.sample; $('verdict').innerHTML = a.replace(/^([^.]+\.) (.+)$/, '<span class="keep">$1</span> <span class="keep">$2</span>'); const blank = ungraded(r), start = blank && inOrder().find(k => !(+k > state.grade)); $('why').textContent = m.fix[0] && !blank ? '' : b; $('why').hidden = !!m.fix[0] && !blank;
   const nextYear = [10, 11, 12].find(k => k > state.grade && !inYear(String(k)).length); // the first later year without classes
-  const first = blank ? ['Add your grades.', `Start with ${start === 'out' ? 'your summer and outside classes' : LABEL[start].toLowerCase()}. A class without a grade doesn't count as done yet.`] : m.fix[0] ? [m.fix[0].text, m.fix[0].tip] : m.plan[0] && nextYear ? [`Pick your ${LABEL[nextYear]} classes.`, `Start with ${m.plan[0].name}: ${m.plan[0].need} still to plan. ${m.plan[0].idea}.`] : m.plan[0] ? [`Find a class for ${m.plan[0].name}.`, `${m.plan[0].need} still open. ${m.plan[0].idea}.`] : null;
-  $('first').hidden = !first || !state.list.length; if (first) $('first').innerHTML = `<h2>Do this first</h2><p><b>${esc(first[0])}</b> ${esc(first[1])}</p>${blank ? `<button class="line" data-edit="${start === 'out' ? 'out' : start + 'g'}">Add grades</button>` : !state.sample && !m.fix[0] && nextYear ? `<button class="line" data-edit="${nextYear}">Plan ${LABEL[nextYear]}</button>` : ''}`;
+  const first = blank && !start ? [`Add your ${LABEL[state.grade]} classes.`, 'You only have later years so far.'] : blank ? ['Add your grades.', `Start with ${start === 'out' ? 'your summer and outside classes' : LABEL[start].toLowerCase()}. A class without a grade doesn't count as done yet.`] : m.fix[0] ? [m.fix[0].text, m.fix[0].tip] : m.plan[0] && nextYear ? [`Pick your ${LABEL[nextYear]} classes.`, `Start with ${m.plan[0].name}: ${m.plan[0].need} still to plan. ${m.plan[0].idea}.`] : m.plan[0] ? [`Find a class for ${m.plan[0].name}.`, `${m.plan[0].need} still open. ${m.plan[0].idea}.`] : null;
+  $('first').hidden = !first || !state.list.length; if (first) $('first').innerHTML = `<h2>Do this first</h2><p><b>${esc(first[0])}</b> ${esc(first[1])}</p>${blank && !start ? `<button class="line" data-edit="${state.grade}">Add ${LABEL[state.grade]}</button>` : blank ? `<button class="line" data-edit="${start === 'out' ? 'out' : start + 'g'}">Add grades</button>` : !state.sample && !m.fix[0] && nextYear ? `<button class="line" data-edit="${nextYear}">Plan ${LABEL[nextYear]}</button>` : ''}`;
   $('nexthead').textContent = m.fix[0] || blank ? 'What to do after that' : 'What to do next';
   [r.gpa.plain, r.gpa.weighted, r.ucg.capped].forEach((x, i) => { const el = $('n' + (i + 1)); if (x === null) { el.textContent = '–'; shown.n[i] = 0; return; } tween(shown.n[i], x, 900, v => el.textContent = v === x ? two(x) : v.toFixed(2)); shown.n[i] = x; });
   drawLap(r.grad.now.total, r.grad.plan.total); LOOK.result?.(r.grad.now.total, r.grad.plan.total, hurdles);
@@ -420,6 +429,7 @@ function drawResult(fresh) {
   const kept = state.sample ? ['ms', '9', '10'] : ['ms', '9', '10', '11', '12', 'out'].filter(k => k === 'out' || inYear(k).length || +k <= state.grade);
   $('years').innerHTML = kept.map(k => { const mine = inYear(k), name = k === 'out' ? 'Summer, online and college' : LABEL[k]; return `<div class="yr"><h3>${name}</h3>${state.sample ? '<span></span>' : `<button class="plain" data-edit="${k}">${mine.length ? 'Edit' : 'Add'}<span class="vh"> ${name}</span></button>`}<p class="soft">${!mine.length ? 'Nothing yet' : state.sample ? mine.map(([e]) => `${esc(nameOf(e))} <span>${marks(e)}</span>`).join(', ') : mine.length === 1 ? '1 class' : mine.length + ' classes'}</p></div>`; }).join('');
   const ahead = ['10', '11', '12'].filter(k => +k > (state.grade || 9) && !inYear(k).length); $('other').hidden = !ahead.length; $('other').innerHTML = ahead.map(k => `<button class="plain" data-edit="${k}">Plan ${LABEL[k]}</button>`).join('');
+  if (!state.list.length) $('moves').innerHTML = ''; $('nexthead').hidden = !$('moves').textContent.trim(); // no heading over nothing
   $('yhead').textContent = state.sample ? 'Their classes' : 'Your classes'; $('yrow').hidden = state.sample;
   $('grad').innerHTML = GRAD.map(([k, label]) => [k, label, r.grad.now.got[k], r.grad.plan.got[k], r.grad.plan.need[k]]).sort((x, y) => (x[3] >= x[4]) - (y[3] >= y[4])).map(([k, label, now, plan, need]) => {
     const note = k === 'lang' ? (r.grad.plan.langFromMiddle ? ' Middle school covers a level, but not the credits, so electives go up.' : ' Two levels of the same language.') : k === 'math' ? ' Must include Algebra 1 or Integrated Math 1.' : k === 'pe' && r.grad.plan.peOff ? ` Sports take ${r.grad.plan.peOff} off the usual 20. They earn no credits, so electives go up.` : k === 'elec' ? ' Extra credits from other subjects count here. Your transcript lists them under their own subject.' : '';
@@ -471,8 +481,15 @@ function summary(r) {
 }
 
 // ---------- taps ----------
-function saveOut() { state.list.push({ course: draft.course, when: draft.when, s1: '', s2: '', ...(draft.as ? { as: draft.as } : {}), ...(draft.from === 'old' ? { from: 'old' } : draft.from ? { from: draft.from, cr: 0 } : {}) }); toast(`Added ${draft.as || draft.course}. Now fill in the grade.`); draft = null; save(); sound('tick'); hop($('mini').firstChild); redrawOut('addout'); }
-const fresh = () => { editing = false; state = { grade: null, sample: false, list: [], step: 'grade' }; };
+function keepDraft() { state.list.push({ course: draft.course, when: draft.when, s1: '', s2: '', ...(draft.as ? { as: draft.as } : {}), ...(draft.from === 'old' ? { from: 'old' } : draft.from ? { from: draft.from, cr: 0 } : {}) }); draft = null; save(); }
+// Leaving with a half-filled form: ask first, so nothing typed gets lost.
+function unfinished() {
+  if (state.step !== 'out' || !pending() || ready()) return false;
+  toast(draft.as || draft.course ? `Finish ${pending()} first, or press Cancel.` : `Pick what fits "${pending()}" first, or press Cancel.`, null, 5000);
+  ($(!draft.as && !draft.course ? 'q' : !draft.course ? 'kind' : draft.from === undefined ? 'form' : 'outwhen'))?.scrollIntoView?.({ block: 'center' }); return true;
+}
+function saveOut() { const name = pending(); keepDraft(); toast(`Added ${name}. Now fill in the grade.`); sound('tick'); hop($('mini').firstChild); redrawOut('addout'); }
+const fresh = () => { editing = false; draft = comeBack = null; state = { grade: null, sample: false, list: [], step: 'grade' }; };
 $('hero').innerHTML = ART.runner;
 $('begin').addEventListener('click', () => {
   const to = state.list.length && state.grade ? 'result' : 'grade', el = $('hero'); if (calm() || el.hidden || !el.animate || el.away) return go(to);
@@ -483,25 +500,25 @@ document.querySelectorAll('[data-motion]').forEach(b => b.addEventListener('clic
   const on = calm(); motion(on); try { localStorage.setItem('on-track-motion', on ? 'on' : 'off'); } catch {}
   if (on && state.step === 'result') { shown.lap = 0; shown.n = [0, 0, 0]; drawResult(); }
 }));
-$('example').addEventListener('click', () => { own = structuredClone(state); state = structuredClone(SAMPLE); go('result'); });
+$('example').addEventListener('click', () => { draft = null; own = structuredClone(state); state = structuredClone(SAMPLE); go('result'); });
 $('mine').addEventListener('click', () => { state = own || load(); own = null; if (state.list.length) return go(state.step === 'welcome' ? 'result' : state.step); fresh(); go('grade'); });
-$('steps').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; draft = null; const all = stops(); go(b.dataset.go, all.indexOf(b.dataset.go) < all.indexOf(yearOf(state.step)) ? 'back' : 'fwd'); });
-$('back').addEventListener('click', () => { const to = prevStep(); if (to === 'result') editing = false; go(to, 'back'); });
+$('steps').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b || unfinished()) return; const all = stops(); go(b.dataset.go, all.indexOf(b.dataset.go) < all.indexOf(yearOf(state.step)) ? 'back' : 'fwd'); });
+$('back').addEventListener('click', () => { if (unfinished()) return; const to = prevStep(); if (to === 'result') editing = false; go(to, 'back'); });
 $('next').addEventListener('click', e => {
   if (e.detail > 1) return; // a double click must not skip a screen
-  if (state.step === 'out' && draft && (draft.course || draft.as)) { if (ready()) return saveOut(); toast(`Finish ${draft.as || draft.course} first, or press Cancel.`, null, 5000); $(draft.as && !draft.course ? 'kind' : draft.from === undefined ? 'form' : 'outwhen').scrollIntoView?.({ block: 'center' }); return; }
+  if (unfinished()) return; if (state.step === 'out' && draft && ready()) return saveOut();
   const to = nextStep(); if (to === 'result') editing = false; go(to); });
 $('step').addEventListener('click', e => {
   const t = e.target.closest('[data-grade]'), c = e.target.closest('[data-c]'), h = e.target.closest('[data-add]');
-  if (t) { state.grade = +t.dataset.grade; editing = false; save(); if (state.list.length) go('result'); else go('ms'); }
+  if (t) { state.grade = +t.dataset.grade; const done = editing; editing = false; save(); go(done && state.list.length ? 'result' : 'ms'); }
   else if (c) { const name = c.dataset.c; c.getAttribute('aria-pressed') === 'true' ? drop(name) : add(name); const b = [...$('groups').querySelectorAll('[data-c]')].find(x => x.dataset.c === name); (b || $('step').querySelector('h1')).focus({ preventScroll: true }); if (b?.getAttribute('aria-pressed') === 'true') burst(b); }
-  else if (e.target.id === 'usual') { for (const n of USUAL[yearOf(state.step)]) if (!state.list.some(x => x.course === n)) add(n); e.target.remove(); $('next').focus({ preventScroll: true }); }
+  else if (e.target.id === 'usual') { for (const n of leftOf(yearOf(state.step))) add(n); e.target.remove(); $('next').focus({ preventScroll: true }); }
   else if (e.target.id === 'addout') { draft = {}; redrawOut('q'); }
   else if (e.target.id === 'cancelout') { draft = null; redrawOut('addout'); }
   else if (e.target.id === 'other-class') { draft = {}; redrawOut('q'); }
   else if (e.target.id === 'saveout') { if (ready()) saveOut(); }
   else if (e.target.closest('[data-drop]')) { const i = +e.target.closest('[data-drop]').dataset.drop, [gone] = state.list.splice(i, 1); save(); redrawOut('addout'); toast(`Took off ${nameOf(gone)}.`, () => { state.list.splice(i, 0, gone); save(); redrawOut('addout'); }); }
-  else if (e.target.closest('[data-own]')) { const as = clean(e.target.closest('[data-own]').dataset.own); if (!as) return; draft = { as }; if (state.step === 'out') redrawOut('kind'); else { go('out'); $('kind').focus({ preventScroll: true }); } }
+  else if (e.target.closest('[data-own]')) { const as = clean(e.target.closest('[data-own]').dataset.own); if (!as) return; draft = { as }; if (state.step === 'out') redrawOut('kind'); else { const from = state.step; go('out'); if (!editing) comeBack = from; nameNext(); $('kind').focus({ preventScroll: true }); } }
   else if (e.target.id === 'agree') { draft.course = e.target.dataset.kindis; redrawOut('kind'); }
   else if (h && state.step === 'out') { draft = { course: h.dataset.add }; redrawOut('other-class'); }
   else if (h) { const name = h.dataset.add; $('q').value = ''; hits();
@@ -518,7 +535,7 @@ $('step').addEventListener('change', e => {
   if (t.dataset.cr !== undefined) { x.cr = +t.value; save(); drawOut(); $('step').querySelector(`select[data-i="${t.dataset.i}"]`).focus({ preventScroll: true }); return; }
   if (t.matches('.tick input')) { x.s1 = t.checked ? 'P' : ''; save(); if (t.checked) burst(t.parentNode); return; }
   if (!e.target.matches('.sem input')) return; const s = e.target.dataset; state.list[s.i][s.s] = e.target.value; save(); if (cOrBetter(e.target.value)) burst(e.target.parentNode); });
-$('step').addEventListener('input', e => { if (e.target.id === 'q') hits(); });
+$('step').addEventListener('input', e => { if (e.target.id !== 'q') return; if (draft) draft.q = e.target.value; hits(); });
 $('step').addEventListener('keydown', e => { if (e.target.id === 'q' && e.key === 'Enter') { e.preventDefault(); $('hits').querySelector('button')?.click(); } });
 $('ag').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', open); $(b.getAttribute('aria-controls')).hidden = !open; if (open) hop(b.querySelector('.runner')); });
 $('result').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (!b) return; editing = true; go(b.dataset.edit); });
@@ -534,9 +551,11 @@ $('copy').addEventListener('click', async () => {
 });
 // The browser's own Back and Forward move between screens.
 window.addEventListener('popstate', e => {
-  const h = e.state; if (!h?.step) return;
+  const h = e.state; if (!h?.step) return; const dir = (h.n ?? at - 1) < at ? -1 : 1, was = [state.step, editing, state.sample].join(); at = h.n ?? at - 1;
+  const empty = !h.sample && !state.sample && !state.grade && !state.list.length; if (empty && !['welcome', 'grade'].includes(h.step) && state.step === 'welcome') return history.go(dir); // screens from before Start over
   if (h.sample && !state.sample) { own = structuredClone(state); state = structuredClone(SAMPLE); } else if (!h.sample && state.sample) { state = own || load(); own = null; }
-  editing = !!h.editing && state.list.length > 0; go(h.step === 'result' && !state.list.length ? 'welcome' : h.step, 'back', 'back');
+  editing = !!h.editing && state.list.length > 0; go(h.step === 'result' && !state.list.length && !state.grade || empty && h.step !== 'grade' ? 'welcome' : h.step, 'back', 'back');
+  if (was === [state.step, editing, state.sample].join() && dir < 0 && at > 0) history.go(-1); // the same screen again: keep going
 });
 // The same page open in two tabs: take over what the other one saved.
 window.addEventListener('storage', e => {
