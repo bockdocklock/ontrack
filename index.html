@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Am I on track? For Dublin High students</title>
 <meta name="description" content="See your GPA, the Dublin High diploma credits you still need, and what's left for UC and CSU. Student made, not an official school site.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://docs.google.com/forms/d/e/1FAIpQLSfcg7e_oOc_w1Pc6_Or8cPfjh7NUTLW_VKIgFlLn7noSeJj3Q/formResponse; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#5cb0fa">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -273,7 +273,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
     <p class="p">Find out what's left for your Dublin High diploma and for UC and CSU, and the one thing to do first.</p>
     <ol class="plan3"><li><b>Add your transcript</b>, or tap in your classes</li><li><b>Check your grades</b> and fix anything</li><li><b>See your GPA</b> and what to do next</li></ol>
     <div class="btns"><button class="go" id="upload">Fill it in from my transcript</button><button class="line" id="begin">Enter classes by hand</button><button class="line" id="example">See an example</button></div>
-    <p class="small soft">No account. Your transcript and classes stay in this browser.</p>
+    <p class="small soft">No account. Your transcript and classes stay in this browser. The site counts visits and results, never who you are or what you enter.</p>
     <p class="small soft">Made by a Dublin High student with AI help. Not an official school site. Your counselor has the final word.</p>
     <p class="bug"><a class="plain" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/forms/d/e/1FAIpQLSdiLxmI8PfI4M6FN8mZNSxEwqszec_JgHaX1uhMK96eHH_Ckw/viewform">Report a bug<span class="vh"> (opens a short Google Form in a new tab)</span></a><span class="small soft">Short Google Form. Leave out your name and grades.</span></p>
   </div>
@@ -331,6 +331,7 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
         <li>Ethnic studies is treated as an elective. The board's May 2025 papers proposed dropping it as a requirement, and one report says the board did not require it. The 2027-28 planning sheets list it as an elective.</li>
         <li>Personal finance: under state law, students who graduate in 2031 or later also need a semester of it. This page doesn't check that yet.</li>
         <li>Meeting the minimum does not mean getting in. Many UC and CSU campuses want more.</li></ul></details>
+      <details><summary>What the site counts</summary><p class="small soft">How many people open it and how many get a result. This browser sends a private Google Form a fixed phrase: "New visitor" and "Got a result" once each, and "Came back" at most once a day. No name, class, grade or file goes with it, and there are no cookies. A small note in this browser remembers that you were counted. If your browser asks not to be tracked, it isn't counted.</p></details>
       <details><summary>Where the rules come from</summary><p class="small soft" style="padding-bottom:8px">All read on December 23, 2026.</p><ul class="dots">
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dhshelp/campus-portal-account-grades">Dublin High student help: Campus Portal</a> (the Infinite Campus address, read December 24)</li>
         <li><a target="_blank" rel="noopener noreferrer" href="https://sites.google.com/dublinusd.org/dublin-high-school-counseling/graduation-requirements">Dublin High counseling: graduation requirements</a></li>
@@ -351,5 +352,5 @@ html.still *,html.still *::before,html.still *::after{animation:none!important;t
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="courses.js"></script><script src="engine.js"></script><script src="transcript.js"></script><script src="stadium.js"></script><script src="page.js"></script>
+<script src="courses.js"></script><script src="engine.js"></script><script src="transcript.js"></script><script src="stadium.js"></script><script src="count.js"></script><script src="page.js"></script>
 </body></html>

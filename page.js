@@ -124,7 +124,7 @@ function go(step, dir = 'fwd', quiet) { // quiet: redraw only, for the browser's
   LOOK.view?.(step);
   let title;
   if (step === 'welcome') { $('begin').textContent = state.list.length ? 'See my result' : 'Enter classes by hand'; title = document.querySelector('#welcome h1'); }
-  else if (step === 'result') { drawResult(true); title = $('verdict'); }
+  else if (step === 'result') { drawResult(true); title = $('verdict'); if (!state.sample && state.list.length) window.COUNT?.result(); }
   else { drawStep(dir); title = $('step').querySelector('h1'); }
   if (quiet === 'tab') return;
   try { window.scrollTo(0, 0); } catch {}
@@ -720,6 +720,7 @@ if (state.grade || state.list.length) unstash(); else stash();
 if (state.step === 'out') try { comeBack = yearStep(history.state?.comeBack); } catch {}
 go(state.step);
 if (state.step !== 'out' && pending()) toast(`${pending()} isn't added yet. Finish it with your summer and outside classes.`, null, 5000);
+if (window.COUNT?.say) toast(COUNT.say, null, 6000);
 $('hero').firstChild.classList.add('run');
 window.TAP = TAP; window.findClass = find; window.USUAL = USUAL; window.guessKind = guess;
 }
